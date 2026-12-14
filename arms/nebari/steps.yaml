@@ -38,6 +38,13 @@ steps:
       t=$(mktemp -d); git -C $t init -q -b main; git -C $t -c user.name=bench -c user.email=bench@example.test commit -q --allow-empty -m init
       GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git -C $t push -q ssh://git@${VM_IP}/srv/git/bench.git main
 
+  - id: trust-git-host-key
+    kind: command
+    security: true
+    desc: Record the Git server's SSH host key so NIC verifies it (no insecure skip)
+    run: |
+      ssh-keyscan -t ed25519,ecdsa,rsa ${VM_IP} 2>/dev/null >> ~/.ssh/known_hosts
+
   - id: write-nebari-config
     kind: edit
     desc: Write the one Nebari config file
@@ -60,7 +67,6 @@ steps:
           auth:
             ssh:
               env: GIT_SSH_KEY
-            insecure_skip_host_key_verification: true
 
   - id: nic-deploy
     kind: command
@@ -70,13 +76,28 @@ steps:
       export GIT_SSH_KEY="$(cat ~/.ssh/nebari-gitops)"
       nic deploy -f ~/nebari-config.yaml
 
+  - id: argocd-trust-git-host-key
+    kind: command
+    security: true
+    desc: Add the Git server's host key to ArgoCD's known hosts (NIC does not pass it on) and refresh
+    run: |
+      cur=$(kubectl -n argocd get cm argocd-ssh-known-hosts-cm -o jsonpath='{.data.ssh_known_hosts}')
+      new=$(printf '%s\n%s\n' "$cur" "$(ssh-keyscan -t ed25519,ecdsa,rsa ${VM_IP} 2>/dev/null)")
+      kubectl -n argocd patch cm argocd-ssh-known-hosts-cm --type merge \
+        -p "$(python3 -c 'import json,sys; print(json.dumps({"data":{"ssh_known_hosts":sys.argv[1]}}))' "$new")"
+      kubectl -n argocd rollout restart deploy/argocd-repo-server
+      kubectl -n argocd rollout status deploy/argocd-repo-server --timeout=300s
+      kubectl -n argocd annotate application nebari-root argocd.argoproj.io/refresh=hard --overwrite
+
   - id: wait-foundational
     kind: wait
-    desc: Wait until every foundational ArgoCD application is Synced and Healthy
+    desc: Wait until every foundational ArgoCD application is Healthy and its last sync succeeded
+    # Sync status is not used: Gateway API objects show permanent cosmetic drift
+    # (server-side defaults) after a successful sync.
     timeout: 1800
     run: |
       for i in $(seq 1 180); do
-        bad=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[*]}{.status.sync.status}/{.status.health.status}{"\n"}{end}' | grep -vc '^Synced/Healthy$' || true)
+        bad=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[*]}{.status.health.status}/{.status.operationState.phase}{"\n"}{end}' | grep -vc '^Healthy/Succeeded$' || true)
         [ "$bad" = 0 ] && exit 0; sleep 10
       done
       kubectl -n argocd get applications.argoproj.io; exit 1
@@ -168,8 +189,8 @@ steps:
     timeout: 1800
     run: |
       for i in $(seq 1 180); do
-        s=$(kubectl -n argocd get application data-science-pack -o jsonpath='{.status.sync.status}/{.status.health.status}' 2>/dev/null || true)
-        [ "$s" = Synced/Healthy ] && exit 0; sleep 10
+        s=$(kubectl -n argocd get application data-science-pack -o jsonpath='{.status.health.status}/{.status.operationState.phase}' 2>/dev/null || true)
+        [ "$s" = Healthy/Succeeded ] && exit 0; sleep 10
       done
       kubectl -n argocd get application data-science-pack -o yaml | tail -40; exit 1
 
