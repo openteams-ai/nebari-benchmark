@@ -1,0 +1,683 @@
+# By-hand, like-for-like arm: the same platform NIC v0.19.0 installs on an
+# existing cluster, built by hand from the same upstream charts at NIC's pinned
+# versions, then JupyterHub delivered through it.
+#
+#   GitOps:    Argo CD (Keycloak SSO, group RBAC), app-of-apps from a Git repo
+#   TLS:       cert-manager, self-signed root CA, wildcard gateway certificate
+#   Trust:     trust-manager Bundle projecting the CA into every namespace
+#   Gateway:   Envoy Gateway, HTTPS listener, HTTP->HTTPS redirect
+#   Identity:  Keycloak (keycloakx chart) on a CloudNativePG Postgres cluster
+#   Telemetry: OpenTelemetry collector
+#
+# Deliberately left out, so this arm is conservative (less work than parity):
+# NIC's landing page, resource requests/limits tuning, the per-app automation
+# of nebari-operator (its per-app work is done by hand below, once, for the hub),
+# and Argo CD health customizations. Same hindsight caveat as the diy arm.
+arm: diy-full
+components:
+  - helm
+  - argo-cd
+  - cert-manager
+  - trust-manager
+  - envoy-gateway (Gateway API)
+  - cloudnative-pg
+  - keycloak (keycloakx chart)
+  - opentelemetry-collector
+  - zero-to-jupyterhub (GenericOAuthenticator)
+
+steps:
+  - id: install-helm
+    kind: command
+    desc: Install Helm and verify its checksum
+    run: |
+      cd /tmp
+      f=helm-${HELM_VERSION}-linux-amd64.tar.gz
+      curl -fsSLO https://get.helm.sh/$f; curl -fsSL https://get.helm.sh/$f.sha256sum | sha256sum -c -
+      tar xzf $f linux-amd64/helm && sudo install -m 0755 linux-amd64/helm /usr/local/bin/helm
+      helm version --short
+
+  # ---------------------------------------------------------------- Git repo
+  - id: create-deploy-key
+    kind: command
+    security: true
+    desc: Create an SSH deploy key for the GitOps repository
+    run: ssh-keygen -q -t ed25519 -N '' -C gitops -f ~/.ssh/gitops
+
+  - id: create-gitops-repo
+    kind: ui
+    security: true
+    desc: Create the GitOps repository and grant the deploy key write access
+    ui_equivalent: "GitLab: New project > Settings > Repository > Deploy keys > add key, grant write"
+    run: |
+      sudo -u git git init -q --bare -b main /srv/git/platform.git
+      sudo tee -a /home/git/.ssh/authorized_keys < ~/.ssh/gitops.pub >/dev/null
+      sudo chown git:git /home/git/.ssh/authorized_keys && sudo chmod 600 /home/git/.ssh/authorized_keys
+
+  - id: trust-git-host-key
+    kind: command
+    security: true
+    desc: Record the Git server's host key
+    run: ssh-keyscan -t ed25519,ecdsa,rsa ${VM_IP} >> ~/.ssh/known_hosts 2>/dev/null
+
+  # ---------------------------------------------------------------- Secrets
+  - id: create-platform-secrets
+    kind: command
+    security: true
+    desc: Generate the Keycloak admin password and the Argo CD OIDC client secret; create namespaces
+    run: |
+      kubectl create namespace keycloak
+      kubectl create namespace jupyterhub
+      kubectl -n keycloak create secret generic keycloak-admin --from-literal=username=admin \
+        --from-literal=password="$(openssl rand -base64 24)"
+      kubectl -n keycloak create secret generic argocd-oidc --from-literal=client-secret="$(openssl rand -hex 24)"
+
+  # ---------------------------------------------------------------- Argo CD
+  - id: write-argocd-values
+    kind: edit
+    security: true
+    desc: Argo CD values, behind the gateway, SSO through Keycloak, group-based RBAC
+    file: ~/argocd-values.yaml
+    content: |
+      dex:
+        enabled: false
+      configs:
+        params:
+          server.insecure: true
+        repositories:
+          envoyproxy-oci:
+            name: envoyproxy
+            url: docker.io/envoyproxy
+            type: helm
+            enableOCI: "true"
+        cm:
+          url: https://argocd.${DOMAIN}
+          oidc.config: |
+            name: Keycloak
+            issuer: https://keycloak.${DOMAIN}/realms/bench
+            clientID: argocd
+            clientSecret: $oidc.keycloak.clientSecret
+            requestedScopes: [openid, profile, email, groups]
+        rbac:
+          policy.default: ""
+          scopes: "[groups]"
+          policy.csv: |
+            g, /argocd-admins, role:admin
+            g, /argocd-viewers, role:readonly
+
+  - id: install-argocd
+    kind: command
+    security: true
+    desc: Install Argo CD with the OIDC client secret, the repository credential and the Git host key
+    timeout: 900
+    run: |
+      oidc=$(kubectl -n keycloak get secret argocd-oidc -o jsonpath='{.data.client-secret}' | base64 -d)
+      ssh-keyscan -t ed25519,ecdsa,rsa ${VM_IP} 2>/dev/null > /tmp/git-host-keys
+      helm install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version ${ARGOCD_CHART_VERSION} \
+        -n argocd --create-namespace -f ~/argocd-values.yaml \
+        --set-string "configs.secret.extra.oidc\.keycloak\.clientSecret=$oidc" \
+        --set-file configs.ssh.extraKnownHosts=/tmp/git-host-keys \
+        --set configs.repositories.platform.url=ssh://git@${VM_IP}/srv/git/platform.git \
+        --set-file configs.repositories.platform.sshPrivateKey=$HOME/.ssh/gitops \
+        --wait --timeout 10m
+
+  - id: clone-gitops-repo
+    kind: command
+    desc: Clone the (empty) GitOps repository
+    run: |
+      git config --global user.name bench; git config --global user.email bench@example.test
+      git clone -q ssh://git@${VM_IP}/srv/git/platform.git ~/gitops 2>&1 | grep -v "empty repository" || true
+      mkdir -p ~/gitops/apps ~/gitops/platform
+
+  # ---------------------------------------------------------------- Platform in Git
+  - id: write-platform-apps
+    kind: edit
+    security: true
+    desc: Argo CD Applications for cert-manager, trust-manager, CloudNativePG, Envoy Gateway, Keycloak, the OTel collector, and the platform manifests
+    file: ~/gitops/apps/platform.yaml
+    content: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: cert-manager
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://charts.jetstack.io
+          chart: cert-manager
+          targetRevision: ${FULL_CERT_MANAGER_VERSION}
+          helm:
+            valuesObject:
+              crds: {enabled: true}
+        destination: {server: https://kubernetes.default.svc, namespace: cert-manager}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, ServerSideApply=true]
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: trust-manager
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://charts.jetstack.io
+          chart: trust-manager
+          targetRevision: ${TRUST_MANAGER_VERSION}
+          helm:
+            valuesObject:
+              crds: {enabled: true}
+              app: {trust: {namespace: cert-manager}}
+        destination: {server: https://kubernetes.default.svc, namespace: cert-manager}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, ServerSideApply=true]
+          retry: {limit: 20, backoff: {duration: 10s, maxDuration: 2m}}
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: cloudnative-pg
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://cloudnative-pg.github.io/charts
+          chart: cloudnative-pg
+          targetRevision: ${CNPG_CHART_VERSION}
+        destination: {server: https://kubernetes.default.svc, namespace: cnpg-system}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, ServerSideApply=true]
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: envoy-gateway
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: docker.io/envoyproxy
+          chart: gateway-helm
+          targetRevision: ${FULL_ENVOY_GATEWAY_VERSION}
+        destination: {server: https://kubernetes.default.svc, namespace: envoy-gateway-system}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, ServerSideApply=true]
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: keycloak
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://codecentric.github.io/helm-charts
+          chart: keycloakx
+          targetRevision: ${KEYCLOAKX_CHART_VERSION}
+          helm:
+            valuesObject:
+              args: [start]
+              image: {repository: quay.io/keycloak/keycloak, tag: "${KEYCLOAKX_IMAGE_TAG}"}
+              http: {relativePath: "/"}
+              proxy: {mode: xforwarded}
+              extraEnv: |
+                - name: KC_BOOTSTRAP_ADMIN_USERNAME
+                  valueFrom: {secretKeyRef: {name: keycloak-admin, key: username}}
+                - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+                  valueFrom: {secretKeyRef: {name: keycloak-admin, key: password}}
+                - {name: KC_DB, value: postgres}
+                - {name: KC_DB_URL_HOST, value: keycloak-db-rw.keycloak.svc}
+                - {name: KC_DB_URL_DATABASE, value: keycloak}
+                - name: KC_DB_USERNAME
+                  valueFrom: {secretKeyRef: {name: keycloak-db-app, key: username}}
+                - name: KC_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: keycloak-db-app, key: password}}
+                - {name: KC_HOSTNAME, value: "https://keycloak.${DOMAIN}"}
+              service: {httpPort: 8080}
+        destination: {server: https://kubernetes.default.svc, namespace: keycloak}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          retry: {limit: 20, backoff: {duration: 10s, maxDuration: 2m}}
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: opentelemetry-collector
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+          chart: opentelemetry-collector
+          targetRevision: ${OTEL_COLLECTOR_CHART_VERSION}
+          helm:
+            valuesObject:
+              mode: deployment
+              image: {repository: otel/opentelemetry-collector-k8s}
+        destination: {server: https://kubernetes.default.svc, namespace: monitoring}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true]
+      ---
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: platform-config
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: ssh://git@${VM_IP}/srv/git/platform.git
+          targetRevision: main
+          path: platform
+        destination: {server: https://kubernetes.default.svc}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, SkipDryRunOnMissingResource=true]
+          retry: {limit: 30, backoff: {duration: 10s, maxDuration: 2m}}
+
+  - id: write-pki
+    kind: edit
+    security: true
+    desc: Self-signed root CA, CA issuer, wildcard gateway certificate, and a trust bundle in every namespace
+    file: ~/gitops/platform/pki.yaml
+    content: |
+      apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      metadata:
+        name: selfsigned
+      spec:
+        selfSigned: {}
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: root-ca
+        namespace: cert-manager
+      spec:
+        isCA: true
+        commonName: Bench root CA (${DOMAIN})
+        secretName: root-ca
+        duration: 87600h
+        privateKey:
+          algorithm: ECDSA
+          size: 256
+        issuerRef:
+          name: selfsigned
+          kind: ClusterIssuer
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      metadata:
+        name: root-ca
+      spec:
+        ca:
+          secretName: root-ca
+      ---
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: gateway
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: wildcard
+        namespace: gateway
+      spec:
+        secretName: wildcard-tls
+        dnsNames:
+          - "*.${DOMAIN}"
+        issuerRef:
+          name: root-ca
+          kind: ClusterIssuer
+      ---
+      apiVersion: trust.cert-manager.io/v1alpha1
+      kind: Bundle
+      metadata:
+        name: trust-bundle
+      spec:
+        sources:
+          - useDefaultCAs: true
+          - secret:
+              name: root-ca
+              key: ca.crt
+        target:
+          configMap:
+            key: ca-certificates.crt
+          namespaceSelector: {}
+
+  - id: write-gateway
+    kind: edit
+    security: true
+    desc: GatewayClass, Gateway with an HTTPS listener on the wildcard cert, HTTP-to-HTTPS redirect, routes for Keycloak and Argo CD
+    file: ~/gitops/platform/gateway.yaml
+    content: |
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: GatewayClass
+      metadata:
+        name: eg
+      spec:
+        controllerName: gateway.envoyproxy.io/gatewayclass-controller
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      metadata:
+        name: main
+        namespace: gateway
+      spec:
+        gatewayClassName: eg
+        listeners:
+          - name: http
+            protocol: HTTP
+            port: 80
+            allowedRoutes:
+              namespaces:
+                from: All
+          - name: https
+            protocol: HTTPS
+            port: 443
+            hostname: "*.${DOMAIN}"
+            tls:
+              mode: Terminate
+              certificateRefs:
+                - name: wildcard-tls
+            allowedRoutes:
+              namespaces:
+                from: All
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: https-redirect
+        namespace: gateway
+      spec:
+        parentRefs:
+          - name: main
+            sectionName: http
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: keycloak
+        namespace: keycloak
+      spec:
+        parentRefs:
+          - {name: main, namespace: gateway, sectionName: https}
+        hostnames: ["keycloak.${DOMAIN}"]
+        rules:
+          - backendRefs:
+              - {name: keycloak-keycloakx-http, port: 8080}
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: argocd
+        namespace: argocd
+      spec:
+        parentRefs:
+          - {name: main, namespace: gateway, sectionName: https}
+        hostnames: ["argocd.${DOMAIN}"]
+        rules:
+          - backendRefs:
+              - {name: argocd-server, port: 80}
+
+  - id: write-keycloak-db
+    kind: edit
+    security: true
+    desc: CloudNativePG Postgres cluster for Keycloak (generates its own app credentials)
+    file: ~/gitops/platform/keycloak-db.yaml
+    content: |
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: keycloak-db
+        namespace: keycloak
+      spec:
+        instances: 1
+        imageName: ${CNPG_POSTGRES_IMAGE}
+        storage:
+          size: 10Gi
+          storageClass: local-path
+        bootstrap:
+          initdb:
+            database: keycloak
+            owner: keycloak
+
+  - id: write-root-app
+    kind: edit
+    desc: Root app-of-apps watching apps/
+    file: ~/gitops/root.yaml
+    content: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: root
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: ssh://git@${VM_IP}/srv/git/platform.git
+          targetRevision: main
+          path: apps
+        destination: {server: https://kubernetes.default.svc, namespace: argocd}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+
+  - id: commit-and-bootstrap
+    kind: command
+    security: true
+    desc: Commit and push the platform, then apply the root application
+    run: |
+      cd ~/gitops && git add -A && git commit -qm "Platform" && git push -q origin main
+      kubectl apply -f ~/gitops/root.yaml
+
+  - id: wait-platform
+    kind: wait
+    desc: Wait for every platform application to be healthy and Keycloak to serve
+    timeout: 2400
+    run: |
+      want="cert-manager cloudnative-pg envoy-gateway keycloak opentelemetry-collector platform-config root trust-manager"
+      for i in $(seq 1 240); do
+        ok=1
+        for a in $want; do
+          s=$(kubectl -n argocd get application $a -o jsonpath='{.status.health.status}/{.status.operationState.phase}' 2>/dev/null || true)
+          [ "$s" = "Healthy/Succeeded" ] || { ok=0; break; }
+        done
+        if [ $ok = 1 ] && kubectl -n keycloak rollout status sts/keycloak-keycloakx --timeout=5s >/dev/null 2>&1; then exit 0; fi
+        sleep 10
+      done
+      kubectl -n argocd get applications; exit 1
+
+  # ---------------------------------------------------------------- Identity
+  - id: create-realm
+    kind: ui
+    security: true
+    desc: Create the realm with brute-force protection (as NIC's realm setup does)
+    ui_equivalent: "Keycloak admin console: Create realm 'bench' > Realm settings > Security defenses > Brute force detection on"
+    run: |
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      pw=$(kubectl -n keycloak get secret keycloak-admin -o jsonpath='{.data.password}' | base64 -d)
+      kc config credentials --server http://localhost:8080 --realm master --user admin --password "$pw"
+      kc create realms -s realm=bench -s enabled=true -s bruteForceProtected=true
+
+  - id: create-groups-scope
+    kind: ui
+    security: true
+    desc: Add a 'groups' client scope with a group-membership mapper (full group paths)
+    ui_equivalent: "Client scopes > Create 'groups' > Mappers > By configuration > Group Membership (full path on, add to ID/access token and userinfo)"
+    run: |
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      sid=$(kc create client-scopes -r bench -s name=groups -s protocol=openid-connect -i)
+      kc create client-scopes/$sid/protocol-mappers/models -r bench -s name=groups -s protocol=openid-connect \
+        -s protocolMapper=oidc-group-membership-mapper \
+        -s 'config."claim.name"=groups' -s 'config."full.path"=true' -s 'config."id.token.claim"=true' \
+        -s 'config."access.token.claim"=true' -s 'config."userinfo.token.claim"=true'
+
+  - id: create-argocd-client
+    kind: ui
+    security: true
+    desc: Create the Argo CD OIDC client with the pre-generated secret, the groups scope, and the argocd-admins/viewers groups
+    ui_equivalent: "Clients > Create 'argocd' (client authentication on, redirect https://argocd.<domain>/auth/callback) > Credentials: set secret > Client scopes: add 'groups' as Default; Groups > Create argocd-admins, argocd-viewers"
+    run: |
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      secret=$(kubectl -n keycloak get secret argocd-oidc -o jsonpath='{.data.client-secret}' | base64 -d)
+      cid=$(kc create clients -r bench -s clientId=argocd -s enabled=true -s publicClient=false -s secret="$secret" \
+        -s standardFlowEnabled=true -s 'redirectUris=["https://argocd.${DOMAIN}/auth/callback"]' \
+        -s 'webOrigins=["https://argocd.${DOMAIN}"]' -i)
+      sid=$(kc get client-scopes -r bench --fields id,name --format csv --noquotes | awk -F, '$2=="groups"{print $1}')
+      kc update clients/$cid/default-client-scopes/$sid -r bench
+      kc create groups -r bench -s name=argocd-admins
+      kc create groups -r bench -s name=argocd-viewers
+
+  - id: create-hub-client
+    kind: ui
+    security: true
+    desc: Create a confidential OIDC client for JupyterHub with its redirect URI and the groups scope
+    ui_equivalent: "Clients > Create client 'jupyterhub' (client authentication on, standard flow, redirect https://hub.<domain>/hub/oauth_callback) > Client scopes > Add 'groups' as Default"
+    run: |
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      cid=$(kc create clients -r bench -s clientId=jupyterhub -s enabled=true -s publicClient=false \
+        -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
+        -s 'redirectUris=["https://hub.${DOMAIN}/hub/oauth_callback"]' -s 'webOrigins=["https://hub.${DOMAIN}"]' -i)
+      sid=$(kc get client-scopes -r bench --fields id,name --format csv --noquotes | awk -F, '$2=="groups"{print $1}')
+      kc update clients/$cid/default-client-scopes/$sid -r bench
+
+  - id: create-group-and-users
+    kind: ui
+    security: true
+    desc: Create group team-a and users alice (in team-a) and bob
+    ui_equivalent: "Groups > Create 'team-a'; Users > Add alice (join team-a, set password); Users > Add bob (set password)"
+    run: |
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      gid=$(kc create groups -r bench -s name=team-a -i)
+      for u in alice bob; do
+        kc create users -r bench -s username=$u -s enabled=true -s email=$u@example.test -s emailVerified=true -s firstName=$u -s lastName=bench
+        kc set-password -r bench --username $u --new-password "bench-$u-pw"
+      done
+      uid=$(kc get users -r bench -q username=alice --fields id --format csv --noquotes | head -1)
+      kc update users/$uid/groups/$gid -r bench -s realm=bench -s userId=$uid -s groupId=$gid -n
+
+  - id: store-client-secret
+    kind: command
+    security: true
+    desc: Copy the hub's client secret from Keycloak into a Kubernetes Secret
+    run: |
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      cid=$(kc get clients -r bench -q clientId=jupyterhub --fields id --format csv --noquotes | head -1)
+      secret=$(kc get clients/$cid/client-secret -r bench --fields value --format csv --noquotes)
+      kubectl -n jupyterhub create secret generic hub-oidc --from-literal=client-secret="$secret"
+
+  # ---------------------------------------------------------------- Capability
+  - id: write-jupyterhub-app
+    kind: edit
+    security: true
+    desc: Argo CD Application for Zero to JupyterHub (GenericOAuthenticator, only /team-a) and its route
+    file: ~/gitops/apps/jupyterhub.yaml
+    content: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: jupyterhub
+        namespace: argocd
+      spec:
+        project: default
+        source:
+          repoURL: https://hub.jupyter.org/helm-chart/
+          chart: jupyterhub
+          targetRevision: ${Z2JH_CHART_VERSION}
+          helm:
+            releaseName: hub
+            valuesObject:
+              proxy:
+                service:
+                  type: ClusterIP
+              hub:
+                extraEnv:
+                  OAUTH_CLIENT_SECRET:
+                    valueFrom:
+                      secretKeyRef: {name: hub-oidc, key: client-secret}
+                config:
+                  JupyterHub:
+                    authenticator_class: generic-oauth
+                  Authenticator:
+                    auto_login: true
+                  GenericOAuthenticator:
+                    client_id: jupyterhub
+                    oauth_callback_url: https://hub.${DOMAIN}/hub/oauth_callback
+                    authorize_url: https://keycloak.${DOMAIN}/realms/bench/protocol/openid-connect/auth
+                    token_url: http://keycloak-keycloakx-http.keycloak.svc:8080/realms/bench/protocol/openid-connect/token
+                    userdata_url: http://keycloak-keycloakx-http.keycloak.svc:8080/realms/bench/protocol/openid-connect/userinfo
+                    login_service: Keycloak
+                    username_claim: preferred_username
+                    scope: [openid, profile, email, groups]
+                    manage_groups: true
+                    auth_state_groups_key: oauth_user.groups
+                    allowed_groups: [/team-a]
+                    allow_all: false
+              singleuser:
+                storage:
+                  type: none
+        destination: {server: https://kubernetes.default.svc, namespace: jupyterhub}
+        syncPolicy:
+          automated: {prune: true, selfHeal: true}
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: hub
+        namespace: jupyterhub
+      spec:
+        parentRefs:
+          - {name: main, namespace: gateway, sectionName: https}
+        hostnames: ["hub.${DOMAIN}"]
+        rules:
+          - backendRefs:
+              - {name: proxy-public, port: 80}
+
+  - id: commit-hub
+    kind: command
+    security: true
+    desc: Commit and push the hub
+    run: cd ~/gitops && git add -A && git commit -qm "JupyterHub" && git push -q origin main
+
+  - id: wait-hub
+    kind: wait
+    desc: Wait for Argo CD to pick up the commit and the hub to answer through the gateway
+    timeout: 1200
+    run: |
+      for i in $(seq 1 200); do
+        code=$(curl -sk -o /dev/null -w '%{http_code}' https://hub.${DOMAIN}/hub/health || true)
+        [ "$code" = 200 ] && exit 0; sleep 5
+      done
+      kubectl -n argocd get applications; exit 1
+
+  - id: argocd-sso-check
+    kind: verify
+    desc: Argo CD login redirects to Keycloak (harness check, not counted)
+    run: |
+      loc=$(curl -sk -o /dev/null -w '%{redirect_url}' "https://argocd.${DOMAIN}/auth/login?return_url=https%3A%2F%2Fargocd.${DOMAIN}%2Fapplications")
+      echo "$loc"; case "$loc" in https://keycloak.${DOMAIN}/realms/bench/*) ;; *) exit 1;; esac
+
+  - id: acceptance-env
+    kind: verify
+    desc: Export the CA and write the acceptance inputs (harness glue, not counted)
+    run: |
+      kubectl -n cert-manager get secret root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
+      cat > ~/acceptance.env <<EOF
+      APP_URL=https://hub.${DOMAIN}/hub/
+      CA_FILE=/home/bench/ca.crt
+      IDP_HOST=keycloak.${DOMAIN}
+      ALICE_PASSWORD=bench-alice-pw
+      BOB_PASSWORD=bench-bob-pw
+      EOF
