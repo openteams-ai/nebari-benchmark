@@ -395,6 +395,8 @@ steps:
         config:
           JupyterHub:
             authenticator_class: generic-oauth
+          Authenticator:
+            auto_login: true
           GenericOAuthenticator:
             client_id: jupyterhub
             oauth_callback_url: https://hub.${DOMAIN}/hub/oauth_callback
@@ -419,7 +421,7 @@ steps:
     desc: Install Zero to JupyterHub
     timeout: 1200
     run: |
-      helm install hub jupyterhub --repo https://hub.jupyter.org/helm-chart/ --version ${Z2JH_CHART_VERSION} \
+      helm upgrade --install hub jupyterhub --repo https://hub.jupyter.org/helm-chart/ --version ${Z2JH_CHART_VERSION} \
         -n jupyterhub -f ~/diy/jupyterhub-values.yaml --wait --timeout 15m
 
   - id: write-hub-route
