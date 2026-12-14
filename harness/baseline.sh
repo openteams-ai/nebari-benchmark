@@ -14,7 +14,10 @@ mkdir -p ~/.kube && cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && chmod 600 ~/.
 for i in \$(seq 1 120); do
   kubectl get nodes 2>/dev/null | grep -q ' Ready' && break; sleep 2
 done
-kubectl -n kube-system rollout status deploy/coredns --timeout=300s >/dev/null
-kubectl -n kube-system rollout status deploy/local-path-provisioner --timeout=300s >/dev/null
+# k3s applies its bundled manifests after the node is Ready: wait for them to exist first.
+for d in coredns local-path-provisioner; do
+  for i in \$(seq 1 120); do kubectl -n kube-system get deploy/\$d >/dev/null 2>&1 && break; sleep 2; done
+  kubectl -n kube-system rollout status deploy/\$d --timeout=300s >/dev/null
+done
 kubectl get nodes -o wide
 EOF
