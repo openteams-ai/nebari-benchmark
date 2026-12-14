@@ -1,0 +1,61 @@
+ssh: connect to host 192.168.122.208 port 22: Connection refused
+ssh: connect to host 192.168.122.208 port 22: Connection refused
+== baseline (not counted) on bench-diy-223154 192.168.122.208
+== arm: diy
+[01] decision choose-gateway                                0.0s ok
+[02] decision choose-idp                                    0.0s ok
+[03] command  install-helm                                  1.7s ok
+[04] command  install-cert-manager                         25.4s ok
+[05] edit     write-pki                                     0.8s ok
+[06] command  apply-pki                                     1.0s ok
+[07] command  install-envoy-gateway                        19.6s ok
+[08] edit     write-gateway                                 0.3s ok
+[09] command  apply-gateway                                11.6s ok
+[10] command  create-idp-secrets                            0.8s ok
+[11] edit     write-keycloak                                0.3s ok
+[12] command  apply-keycloak                                0.7s ok
+[13] wait     wait-keycloak                                82.3s ok
+[14] ui       create-realm                                  8.7s ok
+[15] ui       create-groups-scope                           4.7s ok
+[16] ui       create-oidc-client                            7.0s ok
+[17] ui       create-group-and-users                       16.3s ok
+[18] command  store-client-secret                           5.1s ok
+[19] edit     write-jupyterhub-values                       0.3s ok
+[20] command  install-jupyterhub                           61.9s ok
+[21] edit     write-hub-route                               0.8s ok
+[22] command  apply-hub-route                               0.6s ok
+[23] wait     wait-hub                                      0.4s ok
+[24] verify   acceptance-env                                0.5s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 302
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_anon_redirected_to_idp": {
+    "pass": true,
+    "final_url": "https://keycloak.192-168-122-208.sslip.io/realms/bench/protocol/openid-connect/auth?response_type=code&redirect_uri=https%3A%2F%2Fhub.192-168-122-208.sslip.io%2Fhub%2Foauth_callback&client_id=jupyterhub&code_challenge=Jgc0j70vak-amA4yi2Qr3E0g0KBj4tUD4vyUJn_E2Ks&code_challenge_method=S256&state=eyJzdGF0ZV9pZCI6ICI3ZWRhOTkyYTc0ZGQ0ZTUwYjUwYjNiODNhZDg5OGY1MyJ9&scope=openid+profile+email+groups"
+  },
+  "E5_alice_allowed": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.192-168-122-208.sslip.io/hub/spawn-pending/alice",
+    "denied": false,
+    "on_idp": false,
+    "pass": true
+  },
+  "E6_bob_denied": {
+    "ok": true,
+    "status": 403,
+    "final_url": "https://hub.192-168-122-208.sslip.io/hub/oauth_callback?state=eyJzdGF0ZV9pZCI6ICJmM2QyNmYyMjdkODM0NjIzYTE0NzU3MzU3N2FmMjRmZSJ9&session_state=kk8tn_786G_NkJ6bD8TLoaKx&iss=https%3A%2F%2Fkeycloak.192-168-122-208.sslip.io%2Frealms%2Fbench&code=ee6d8b1d-d579-af02-1a3d-cb5ab7148445.kk8tn_786G_NkJ6bD8TLoaKx.a7e3f4de-f10e-4e04-be01-d257e5936b77",
+    "denied": true,
+    "on_idp": false,
+    "pass": true
+  },
+  "pass": true
+}
+run 20261214T223154Z-diy: pass -> /home/geraci/nebari-benchmark/runs/20261214T223154Z-diy

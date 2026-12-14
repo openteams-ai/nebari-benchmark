@@ -1,0 +1,4 @@
+NAMESPACE    NAME         POD-SELECTOR                                             AGE
+jupyterhub   hub          app=jupyterhub,component=hub,release=hub                 36s
+jupyterhub   proxy        app=jupyterhub,component=proxy,release=hub               36s
+jupyterhub   singleuser   app=jupyterhub,component=singleuser-server,release=hub   36s

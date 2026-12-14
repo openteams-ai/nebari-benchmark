@@ -1,8 +1,8 @@
-# Findings so far (2026-12-14, N=1 passing run per arm)
+# Findings so far (2026-12-14, N=3 passing runs per arm)
 
 Host: grace (2x Xeon E5-2680 v2, 40 threads, 108 GiB), shared with CI runners.
 VM: 8 vCPU / 16 GiB, Ubuntu 24.04 (serial 20261213), k3s v1.35.11+k3s1 baseline.
-Runs: `runs/20261214T190407Z-nebari`, `runs/20261214T191153Z-diy`.
+Passing runs: nebari 20261214T190407Z, T221410Z, T223149Z; by hand T191153Z, T221415Z, T223154Z. Runs 2-3 ran both arms concurrently on the host.
 
 | Metric | Nebari | By hand | Difference |
 |---|---|---|---|
@@ -11,11 +11,11 @@ Runs: `runs/20261214T190407Z-nebari`, `runs/20261214T191153Z-diy`.
 | Config lines written | 63 | 245 | 74% fewer |
 | Files written | 2 | 5 | |
 | Components the operator integrates | 2 (4-5 counting ArgoCD, Keycloak, Git server touched directly) | 6 (5 without Helm) | |
-| Execution wall-clock | 22.6 min | 5.0 min | Nebari slower |
+| Execution wall-clock, median (min-max) | 17.5 min (16.3-22.6) | 4.2 min (4.2-5.0) | Nebari slower |
 
 ## Read these numbers with the following caveats
 
-1. **N=1.** METHOD.md requires N>=3 per arm before any number is published.
+1. **N=3 per arm, all passing.** Step, security and line counts are properties of the runbook and identical across runs; repetition shows the runbooks reproduce, and gives the wall-clock spread.
 2. **Wall-clock favors by hand.** Nebari installs more than the end state
    requires (ArgoCD, CloudNativePG, trust-manager, OpenTelemetry collector,
    landing page) and reconciles through GitOps polling; 16 of its 22.6 minutes

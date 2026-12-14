@@ -1,0 +1,136 @@
+{"time":"2026-12-14T22:33:06.081622724Z","level":"INFO","msg":"Starting deployment"}
+{"time":"2026-12-14T22:33:06.081906099Z","level":"INFO","msg":"Configuration parsed successfully","resource":"config","action":"validated","provider":"existing","project_name":"bench"}
+{"time":"2026-12-14T22:33:06.08192315Z","level":"INFO","msg":"Provider selected","provider":"existing"}
+{"time":"2026-12-14T22:33:06.082191587Z","level":"INFO","msg":"Infrastructure deployment completed","provider":"existing"}
+{"time":"2026-12-14T22:33:06.082404526Z","level":"INFO","msg":"Initializing GitOps repository","url":"ssh://git@192.168.122.225/srv/git/bench.git"}
+{"time":"2026-12-14T22:33:06.437746795Z","level":"INFO","msg":"Bootstrapping GitOps repository with ArgoCD application manifests"}
+{"time":"2026-12-14T22:33:06.438046781Z","level":"INFO","msg":"Wrote NIC config to repository","path":"/tmp/nic-gitops-2627228171/clusters/bench/nic-config.yaml"}
+{"time":"2026-12-14T22:33:06.43808823Z","level":"INFO","msg":"Writing ArgoCD application manifests to git repository"}
+{"time":"2026-12-14T22:33:06.742880314Z","level":"INFO","msg":"GitOps repository bootstrapped successfully","url":"ssh://git@192.168.122.225/srv/git/bench.git"}
+{"time":"2026-12-14T22:33:06.750151216Z","level":"INFO","msg":"Deployment completed successfully","provider":"existing"}
+{"time":"2026-12-14T22:33:06.750170948Z","level":"INFO","msg":"Installing Argo CD on cluster"}
+{"time":"2026-12-14T22:33:06.752864221Z","level":"INFO","msg":"Waiting for cluster to be ready","resource":"cluster","action":"waiting"}
+{"time":"2026-12-14T22:33:06.760480843Z","level":"INFO","msg":"Cluster is ready","resource":"cluster","action":"ready"}
+{"time":"2026-12-14T22:33:06.760515969Z","level":"INFO","msg":"Creating namespace: keycloak","resource":"namespace","action":"creating","namespace":"keycloak"}
+{"time":"2026-12-14T22:33:06.766216275Z","level":"INFO","msg":"Created namespace: keycloak","resource":"namespace","action":"created","namespace":"keycloak"}
+{"time":"2026-12-14T22:33:06.775317802Z","level":"INFO","msg":"Created secret argocd-oidc-client-secret","resource":"secret","action":"created","secret_name":"argocd-oidc-client-secret"}
+{"time":"2026-12-14T22:33:06.775351548Z","level":"INFO","msg":"Installing Argo CD on cluster","resource":"argocd","action":"installing","cluster_name":"bench"}
+{"time":"2026-12-14T22:33:06.776880419Z","level":"INFO","msg":"Waiting for cluster to be ready","resource":"cluster","action":"waiting"}
+{"time":"2026-12-14T22:33:06.776896739Z","level":"INFO","msg":"Waiting for cluster to be ready","resource":"cluster","action":"waiting"}
+{"time":"2026-12-14T22:33:06.779665236Z","level":"INFO","msg":"Cluster is ready","resource":"cluster","action":"ready"}
+{"time":"2026-12-14T22:33:06.779682983Z","level":"INFO","msg":"Creating namespace: argocd","resource":"namespace","action":"creating","namespace":"argocd"}
+{"time":"2026-12-14T22:33:06.786240187Z","level":"INFO","msg":"Created namespace: argocd","resource":"namespace","action":"created","namespace":"argocd"}
+{"time":"2026-12-14T22:33:07.257872235Z","level":"INFO","msg":"Added Helm repository \"argo\"","resource":"helm-repo","action":"added","repo_name":"argo","repo_url":"https://argoproj.github.io/argo-helm"}
+{"time":"2026-12-14T22:33:07.257950874Z","level":"INFO","msg":"Installing Argo CD Helm chart","resource":"argocd","action":"installing","chart_version":"9.7.1"}
+{"time":"2026-12-14T22:33:45.391789305Z","level":"INFO","msg":"Argo CD Helm chart installed","resource":"argocd","action":"installed","chart_version":"9.7.1","release_version":1}
+{"time":"2026-12-14T22:33:45.391871056Z","level":"INFO","msg":"Waiting for Argo CD to be ready","resource":"argocd","action":"waiting"}
+{"time":"2026-12-14T22:33:45.39774238Z","level":"INFO","msg":"Argo CD is ready","resource":"argocd","action":"ready"}
+{"time":"2026-12-14T22:33:45.397764367Z","level":"INFO","msg":"Configuring OCI registry access for Argo CD","resource":"argocd","action":"configuring-oci"}
+{"time":"2026-12-14T22:33:45.415542939Z","level":"INFO","msg":"OCI registry access configured","resource":"argocd","action":"oci-configured"}
+{"time":"2026-12-14T22:33:45.415628814Z","level":"INFO","msg":"Configuring Git repository access for Argo CD","resource":"argocd","action":"configuring-git"}
+{"time":"2026-12-14T22:33:45.4214786Z","level":"INFO","msg":"Git repository access configured","resource":"argocd","action":"git-configured","repo_url":"ssh://git@192.168.122.225/srv/git/bench.git"}
+{"time":"2026-12-14T22:33:45.421500584Z","level":"INFO","msg":"Argo CD installed successfully","resource":"argocd","action":"installed","version":"9.7.1","namespace":"argocd"}
+{"time":"2026-12-14T22:33:45.421506362Z","level":"INFO","msg":"Argo CD installed successfully"}
+{"time":"2026-12-14T22:33:45.421509889Z","level":"INFO","msg":"Installing foundational services"}
+{"time":"2026-12-14T22:33:45.421513198Z","level":"INFO","msg":"Installing foundational services via GitOps","resource":"foundational","action":"installing"}
+{"time":"2026-12-14T22:33:45.422829334Z","level":"INFO","msg":"Installing ArgoCD AppProjects","resource":"argocd-project","action":"installing"}
+{"time":"2026-12-14T22:33:45.449685129Z","level":"INFO","msg":"ArgoCD AppProjects installed","resource":"argocd-project","action":"installed"}
+{"time":"2026-12-14T22:33:45.450481197Z","level":"INFO","msg":"Creating namespace: keycloak","resource":"namespace","action":"creating","namespace":"keycloak"}
+{"time":"2026-12-14T22:33:45.452697323Z","level":"INFO","msg":"Namespace keycloak already exists","resource":"namespace","action":"exists","namespace":"keycloak"}
+{"time":"2026-12-14T22:33:45.457369758Z","level":"INFO","msg":"Created secret keycloak-admin-credentials","resource":"secret","action":"created","secret_name":"keycloak-admin-credentials"}
+{"time":"2026-12-14T22:33:45.462281286Z","level":"INFO","msg":"Created secret nebari-realm-admin-credentials","resource":"secret","action":"created","secret_name":"nebari-realm-admin-credentials"}
+{"time":"2026-12-14T22:33:45.464295871Z","level":"INFO","msg":"Creating namespace: nebari-system","resource":"namespace","action":"creating","namespace":"nebari-system"}
+{"time":"2026-12-14T22:33:45.46906033Z","level":"INFO","msg":"Created namespace: nebari-system","resource":"namespace","action":"created","namespace":"nebari-system"}
+{"time":"2026-12-14T22:33:45.474958549Z","level":"INFO","msg":"Created secret nebari-landing-redis","resource":"secret","action":"created","secret_name":"nebari-landing-redis"}
+{"time":"2026-12-14T22:33:45.47500198Z","level":"INFO","msg":"Applying root App-of-Apps","resource":"nebari-root","action":"installing"}
+{"time":"2026-12-14T22:33:45.475583974Z","level":"INFO","msg":"Applying Argo CD Application: nebari-root","resource":"argocd-application","action":"applying","application":"nebari-root"}
+I1214 22:33:45.482829    3241 warnings.go:107] "Warning: metadata.finalizers: \"resources-finalizer.argocd.argoproj.io\": prefer a domain-qualified finalizer name including a path (/) to avoid accidental conflicts with other finalizer writers"
+{"time":"2026-12-14T22:33:45.483271424Z","level":"INFO","msg":"Created Argo CD Application: nebari-root","resource":"argocd-application","action":"created","application":"nebari-root"}
+{"time":"2026-12-14T22:33:45.483295002Z","level":"INFO","msg":"Root App-of-Apps applied","resource":"nebari-root","action":"applied","info":"ArgoCD will now sync all applications from git"}
+{"time":"2026-12-14T22:33:45.48330092Z","level":"INFO","msg":"Foundational services bootstrap completed","resource":"foundational","action":"installed","info":"ArgoCD will sync remaining resources from git"}
+{"time":"2026-12-14T22:33:45.48330627Z","level":"INFO","msg":"Foundational services installed successfully"}
+{"time":"2026-12-14T22:33:45.484843747Z","level":"INFO","msg":"Waiting for load balancer endpoint..."}
+{"time":"2026-12-14T22:38:45.491219286Z","level":"WARN","msg":"Could not retrieve load balancer endpoint","error":"timed out waiting for load balancer endpoint after 5m0s"}
+
+═══════════════════════════════════════════════════════════════════════════════
+  ARGO CD INSTALLED
+═══════════════════════════════════════════════════════════════════════════════
+
+  Argo CD has been successfully installed on your cluster.
+
+  To access Argo CD:
+
+    UI: https://argocd.192-168-122-225.sslip.io (after DNS configuration)
+
+  Or use port-forwarding:
+
+    kubectl port-forward svc/argocd-server -n argocd 8080:443
+    Then visit: https://localhost:8080
+
+  Get the admin password:
+
+    nic outputs --show-secrets
+
+  Login credentials:
+    Username: admin
+    Password: <from command above>
+
+═══════════════════════════════════════════════════════════════════════════════
+
+
+═══════════════════════════════════════════════════════════════════════════════
+  KEYCLOAK INSTALLED
+═══════════════════════════════════════════════════════════════════════════════
+
+  Keycloak has been configured for installation via Argo CD.
+  It may take several minutes for Keycloak to be fully deployed and ready.
+
+  Check deployment status:
+    kubectl get pods -n keycloak
+
+  To access Keycloak after deployment:
+
+    UI: https://keycloak.192-168-122-225.sslip.io (after DNS configuration)
+
+  Or use port-forwarding:
+
+    kubectl port-forward svc/keycloak -n keycloak 8080:80
+    Then visit: http://localhost:8080
+
+  Get the admin password:
+
+    nic outputs --show-secrets
+
+  Login credentials:
+    Username: admin
+    Password: <from command above>
+
+
+═══════════════════════════════════════════════════════════════════════════════
+
+
+═══════════════════════════════════════════════════════════════════════════════
+  DNS CONFIGURATION REQUIRED
+═══════════════════════════════════════════════════════════════════════════════
+
+  No DNS provider is configured. To access your services, you must manually
+  configure the following DNS records with your DNS provider:
+
+  Domain: 192-168-122-225.sslip.io
+
+  The load balancer endpoint is not yet available.
+  Run the following command to wait for it:
+
+    nic outputs -f <config-file> --wait
+
+  Once the endpoint is available, create A (for IP) or CNAME (for hostname)
+  records pointing 192-168-122-225.sslip.io and *.192-168-122-225.sslip.io to the endpoint.
+
+  To automate DNS management, add a dns block to your configuration:
+
+    dns:
+      cloudflare:
+        zone_name: example.com
+
+═══════════════════════════════════════════════════════════════════════════════
+

@@ -1,0 +1,16 @@
+docker.io/envoyproxy/gateway:v1.10.1	docker.io/envoyproxy/gateway@sha256:2a44052a88f02ae07e693543b19f88a8b800e6487433b9ec63d3eefff05cf9fd
+docker.io/library/postgres:17.7	docker.io/library/postgres@sha256:2006493727bd5277eece187319af1ef82b4cf82cf4fc1ed00da0775b646ac2a4
+docker.io/rancher/klipper-lb:v0.4.18	docker.io/rancher/klipper-lb@sha256:fb8981e8c235a6e276dc94033948e60f1a82219c579629b957dfa1d640b64a72
+docker.io/rancher/local-path-provisioner:v0.0.37	docker.io/rancher/local-path-provisioner@sha256:e757967a5ec338f6a9b371c5a9688bedaa8c3578ea3dd4db329ea0084be0a86f
+docker.io/rancher/mirrored-coredns-coredns:1.15.0	docker.io/rancher/mirrored-coredns-coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
+docker.io/rancher/mirrored-metrics-server:v0.9.1	docker.io/rancher/mirrored-metrics-server@sha256:9b0ba1926e1d3089673f45461c3c1416109dea33b3ba3434048defd380df329b
+quay.io/jetstack/cert-manager-cainjector:v1.21.3	quay.io/jetstack/cert-manager-cainjector@sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f
+quay.io/jetstack/cert-manager-controller:v1.21.3	quay.io/jetstack/cert-manager-controller@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc
+quay.io/jetstack/cert-manager-webhook:v1.21.3	quay.io/jetstack/cert-manager-webhook@sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458
+quay.io/jupyterhub/configurable-http-proxy:5.4.0	quay.io/jupyterhub/configurable-http-proxy@sha256:7977d796d372642aa9eb962ff36590b3019f8f24493fcf9f1d07d2c81e8e6080
+quay.io/jupyterhub/k8s-hub:4.5.0	quay.io/jupyterhub/k8s-hub@sha256:91ea918ba4d69f371289dd6875512fe1b576116ab94c0f6df80f1221cce2c1e9
+quay.io/jupyterhub/k8s-singleuser-sample:4.5.0	quay.io/jupyterhub/k8s-singleuser-sample@sha256:2f45469d86f24b976caaf41c104b3b2797b9fc8da4ccf4a1fa6fb2922b776b9a
+quay.io/keycloak/keycloak:26.8.2	quay.io/keycloak/keycloak@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
+registry.k8s.io/kube-scheduler:v1.30.14	registry.k8s.io/kube-scheduler@sha256:74a5cf9cfa9fcc2246f68c650f1f5c7add20da2145f13800fd97ba1d69fc06c8
+registry.k8s.io/pause:3.10.1	registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+sha256:711883897f9d8a5cd5797f1ef41f49800f997291a8e9db812a8786c184466936	docker.io/envoyproxy/envoy@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded

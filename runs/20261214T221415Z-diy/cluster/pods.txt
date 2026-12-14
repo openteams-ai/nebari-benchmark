@@ -1,0 +1,18 @@
+NAMESPACE              NAME                                               READY   STATUS     RESTARTS   AGE     IP           NODE               NOMINATED NODE   READINESS GATES
+cert-manager           cert-manager-7b64759498-fj2vj                      1/1     Running    0          4m15s   10.42.0.5    bench-diy-221415   <none>           <none>
+cert-manager           cert-manager-cainjector-5d85cc9c99-tz2dl           1/1     Running    0          4m15s   10.42.0.6    bench-diy-221415   <none>           <none>
+cert-manager           cert-manager-webhook-674b6c7468-tcgcp              1/1     Running    0          4m15s   10.42.0.7    bench-diy-221415   <none>           <none>
+envoy-gateway-system   envoy-gateway-86cdd8c958-f5thk                     1/1     Running    0          3m34s   10.42.0.10   bench-diy-221415   <none>           <none>
+envoy-gateway-system   envoy-gateway-main-34ff05ac-545556f767-wxtjm       2/2     Running    0          3m28s   10.42.0.12   bench-diy-221415   <none>           <none>
+jupyterhub             continuous-image-puller-9jcwb                      1/1     Running    0          33s     10.42.0.18   bench-diy-221415   <none>           <none>
+jupyterhub             hub-6bf8c546fb-xssln                               1/1     Running    0          33s     10.42.0.23   bench-diy-221415   <none>           <none>
+jupyterhub             jupyter-alice                                      0/1     Init:0/1   0          2s      10.42.0.24   bench-diy-221415   <none>           <none>
+jupyterhub             proxy-5c5874f9c9-jqbqf                             1/1     Running    0          33s     10.42.0.19   bench-diy-221415   <none>           <none>
+jupyterhub             user-scheduler-6788d58b49-4lnd7                    1/1     Running    0          33s     10.42.0.22   bench-diy-221415   <none>           <none>
+jupyterhub             user-scheduler-6788d58b49-drs54                    1/1     Running    0          33s     10.42.0.21   bench-diy-221415   <none>           <none>
+keycloak               keycloak-59cbc74ff9-22jt9                          1/1     Running    0          3m15s   10.42.0.13   bench-diy-221415   <none>           <none>
+keycloak               postgres-0                                         1/1     Running    0          3m15s   10.42.0.15   bench-diy-221415   <none>           <none>
+kube-system            coredns-5cb5d68b4b-hwvbt                           1/1     Running    0          4m30s   10.42.0.3    bench-diy-221415   <none>           <none>
+kube-system            local-path-provisioner-68868f474b-vch55            1/1     Running    0          4m30s   10.42.0.2    bench-diy-221415   <none>           <none>
+kube-system            metrics-server-64559d4cb6-fd5bk                    1/1     Running    0          4m30s   10.42.0.4    bench-diy-221415   <none>           <none>
+kube-system            svclb-envoy-gateway-main-34ff05ac-b7b315b9-7ktsb   2/2     Running    0          3m28s   10.42.0.11   bench-diy-221415   <none>           <none>

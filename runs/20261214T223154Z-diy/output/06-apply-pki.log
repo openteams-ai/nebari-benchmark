@@ -1,0 +1,6 @@
+clusterissuer.cert-manager.io/selfsigned created
+certificate.cert-manager.io/root-ca created
+clusterissuer.cert-manager.io/root-ca created
+namespace/gateway created
+certificate.cert-manager.io/wildcard created
+certificate.cert-manager.io/wildcard condition met

@@ -1,0 +1,19 @@
+NAMESPACE   NAME                      SYNC STATUS   HEALTH STATUS
+argocd      cert-manager              Synced        Healthy
+argocd      certificates              Synced        Healthy
+argocd      cloudnative-pg            Synced        Healthy
+argocd      cluster-issuers           Synced        Healthy
+argocd      data-science-pack         Synced        Healthy
+argocd      envoy-gateway             Synced        Healthy
+argocd      gateway-config            OutOfSync     Healthy
+argocd      httproutes                OutOfSync     Healthy
+argocd      keycloak                  Synced        Healthy
+argocd      nebari-landingpage        Synced        Healthy
+argocd      nebari-operator           Synced        Healthy
+argocd      nebari-root               Synced        Healthy
+argocd      opentelemetry-collector   Synced        Healthy
+argocd      trust-bundle              Synced        Healthy
+argocd      trust-manager             Synced        Healthy
+NAMESPACE       NAME                                         AGE
+jupyterhub      data-science-pack-nebari-data-science-pack   70s
+nebari-system   nebari-landing                               8m33s

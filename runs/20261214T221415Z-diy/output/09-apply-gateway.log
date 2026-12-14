@@ -1,0 +1,4 @@
+gatewayclass.gateway.networking.k8s.io/eg created
+gateway.gateway.networking.k8s.io/main created
+httproute.gateway.networking.k8s.io/https-redirect created
+gateway.gateway.networking.k8s.io/main condition met
