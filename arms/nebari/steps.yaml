@@ -170,6 +170,9 @@ steps:
           automated:
             prune: true
             selfHeal: true
+          managedNamespaceMetadata:
+            labels:
+              nebari.dev/managed: "true"
           syncOptions:
             - CreateNamespace=true
             - ServerSideApply=true
