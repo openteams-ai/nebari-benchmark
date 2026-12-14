@@ -147,6 +147,9 @@ steps:
             valuesObject:
               keycloak:
                 hostname: keycloak.${DOMAIN}
+                # Hub-to-Keycloak token/userinfo calls go in-cluster; the hub's
+                # HTTP client does not use the merged CA bundle for the external name.
+                backchannelURL: http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080
               sharedStorage:
                 enabled: false
                 nfsServer:
