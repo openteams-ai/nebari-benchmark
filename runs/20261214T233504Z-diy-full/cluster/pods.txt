@@ -1,0 +1,27 @@
+NAMESPACE              NAME                                                READY   STATUS    RESTARTS   AGE   IP           NODE                    NOMINATED NODE   READINESS GATES
+argocd                 argocd-application-controller-0                     1/1     Running   0          11m   10.42.0.11   bench-diy-full-233504   <none>           <none>
+argocd                 argocd-applicationset-controller-7fd8b965fb-jcgl2   1/1     Running   0          11m   10.42.0.10   bench-diy-full-233504   <none>           <none>
+argocd                 argocd-notifications-controller-5c5fc5d558-jw647    1/1     Running   0          11m   10.42.0.9    bench-diy-full-233504   <none>           <none>
+argocd                 argocd-redis-547694f684-dddc9                       1/1     Running   0          11m   10.42.0.6    bench-diy-full-233504   <none>           <none>
+argocd                 argocd-repo-server-dddf64b76-mbj2m                  1/1     Running   0          11m   10.42.0.7    bench-diy-full-233504   <none>           <none>
+argocd                 argocd-server-67c45f6869-8lvxc                      1/1     Running   0          11m   10.42.0.8    bench-diy-full-233504   <none>           <none>
+cert-manager           cert-manager-69995b78-2fffv                         1/1     Running   0          11m   10.42.0.14   bench-diy-full-233504   <none>           <none>
+cert-manager           cert-manager-cainjector-685769d44f-dv4f2            1/1     Running   0          11m   10.42.0.15   bench-diy-full-233504   <none>           <none>
+cert-manager           cert-manager-webhook-67f78689b8-mdwh5               1/1     Running   0          11m   10.42.0.16   bench-diy-full-233504   <none>           <none>
+cert-manager           trust-manager-6db9f66446-5hjls                      1/1     Running   0          11m   10.42.0.19   bench-diy-full-233504   <none>           <none>
+cnpg-system            cloudnative-pg-67d8fb678f-lgftw                     1/1     Running   0          11m   10.42.0.17   bench-diy-full-233504   <none>           <none>
+envoy-gateway-system   envoy-gateway-65755f4cc9-4df48                      1/1     Running   0          10m   10.42.0.21   bench-diy-full-233504   <none>           <none>
+envoy-gateway-system   envoy-gateway-main-34ff05ac-5d665d44f7-v8zdb        2/2     Running   0          10m   10.42.0.25   bench-diy-full-233504   <none>           <none>
+jupyterhub             continuous-image-puller-lzjps                       1/1     Running   0          36s   10.42.0.29   bench-diy-full-233504   <none>           <none>
+jupyterhub             hub-85fc67f94b-rjh58                                1/1     Running   0          36s   10.42.0.34   bench-diy-full-233504   <none>           <none>
+jupyterhub             jupyter-alice                                       1/1     Running   0          2s    10.42.0.35   bench-diy-full-233504   <none>           <none>
+jupyterhub             proxy-8485699477-cnjk5                              1/1     Running   0          36s   10.42.0.32   bench-diy-full-233504   <none>           <none>
+jupyterhub             user-scheduler-6788d58b49-mmr6x                     1/1     Running   0          36s   10.42.0.31   bench-diy-full-233504   <none>           <none>
+jupyterhub             user-scheduler-6788d58b49-mpltl                     1/1     Running   0          36s   10.42.0.30   bench-diy-full-233504   <none>           <none>
+keycloak               keycloak-db-1                                       1/1     Running   0          10m   10.42.0.26   bench-diy-full-233504   <none>           <none>
+keycloak               keycloak-keycloakx-0                                1/1     Running   0          11m   10.42.0.12   bench-diy-full-233504   <none>           <none>
+kube-system            coredns-5cb5d68b4b-x9dn8                            1/1     Running   0          12m   10.42.0.2    bench-diy-full-233504   <none>           <none>
+kube-system            local-path-provisioner-68868f474b-bfkmp             1/1     Running   0          12m   10.42.0.3    bench-diy-full-233504   <none>           <none>
+kube-system            metrics-server-64559d4cb6-vzrgk                     1/1     Running   0          12m   10.42.0.4    bench-diy-full-233504   <none>           <none>
+kube-system            svclb-envoy-gateway-main-34ff05ac-3268a0c6-k2t7k    2/2     Running   0          10m   10.42.0.24   bench-diy-full-233504   <none>           <none>
+monitoring             opentelemetry-collector-5f67bf4d49-k5l5l            1/1     Running   0          11m   10.42.0.13   bench-diy-full-233504   <none>           <none>

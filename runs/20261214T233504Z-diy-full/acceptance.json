@@ -1,0 +1,31 @@
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 302
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_anon_redirected_to_idp": {
+    "pass": true,
+    "final_url": "https://keycloak.192-168-122-29.sslip.io/realms/bench/protocol/openid-connect/auth?response_type=code&redirect_uri=https%3A%2F%2Fhub.192-168-122-29.sslip.io%2Fhub%2Foauth_callback&client_id=jupyterhub&code_challenge=cieQCvaylv1R38r3jqu6Zc8mOyI_PLq24v9sqRPxOjk&code_challenge_method=S256&state=eyJzdGF0ZV9pZCI6ICI2MGI4YjQxOGMzMDg0MWE2OTg3NjNhMWQ2OGY2Nzc3NiJ9&scope=openid+profile+email+groups"
+  },
+  "E5_alice_allowed": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.192-168-122-29.sslip.io/hub/spawn-pending/alice",
+    "denied": false,
+    "on_idp": false,
+    "pass": true
+  },
+  "E6_bob_denied": {
+    "ok": true,
+    "status": 403,
+    "final_url": "https://hub.192-168-122-29.sslip.io/hub/oauth_callback?state=eyJzdGF0ZV9pZCI6ICIyODViMWUwMDZjODk0NWNkYjE2N2FmNzNhMTJjNjQzMSJ9&session_state=WF5UuUHbOd5fljpKFakXi5jM&iss=https%3A%2F%2Fkeycloak.192-168-122-29.sslip.io%2Frealms%2Fbench&code=cc6b4ebe-61bf-5477-fad8-381fe9aedf7e.WF5UuUHbOd5fljpKFakXi5jM.bc34aec6-122b-498d-8af8-10d6ea1c05ab",
+    "denied": true,
+    "on_idp": false,
+    "pass": true
+  },
+  "pass": true
+}

@@ -1,17 +1,38 @@
-# Findings so far (2026-12-14, N=3 passing runs per arm)
+# Findings so far (2026-12-14, N>=3 passing runs per arm, three arms)
 
 Host: grace (2x Xeon E5-2680 v2, 40 threads, 108 GiB), shared with CI runners.
 VM: 8 vCPU / 16 GiB, Ubuntu 24.04 (serial 20261213), k3s v1.35.11+k3s1 baseline.
 Passing runs: nebari 20261214T190407Z, T221410Z, T223149Z; by hand T191153Z, T221415Z, T223154Z. Runs 2-3 ran both arms concurrently on the host.
 
-| Metric | Nebari | By hand | Difference |
+Three arms reach the same end state (spec/end-state.md, checks E1-E6):
+
+- **nebari**: NIC + data-science-pack.
+- **diy (minimum by hand)**: only what the end state needs, installed directly. The floor.
+- **diy-full (like-for-like by hand)**: the platform NIC installs (Argo CD GitOps,
+  cert-manager, trust-manager, Envoy Gateway, CloudNativePG, Keycloak, OTel
+  collector) built by hand from the same charts at NIC's pinned versions, with
+  JupyterHub delivered through Argo CD. Leaner than NIC: no landing page, no
+  resource tuning, no operator (its per-app work done by hand once).
+
+| Metric | Nebari | Minimum by hand | Like-for-like by hand |
 |---|---|---|---|
-| Operator steps | 11 | 21 | 48% fewer |
-| Security steps | 9 | 16 | 44% fewer |
-| Config lines written | 63 | 245 | 74% fewer |
-| Files written | 2 | 5 | |
-| Components the operator integrates | 2 (4-5 counting ArgoCD, Keycloak, Git server touched directly) | 6 (5 without Helm) | |
-| Execution wall-clock, median (min-max) | 17.5 min (16.3-22.6) | 4.2 min (4.2-5.0) | Nebari slower |
+| Operator steps | 11 | 21 (15-17 if lean) | 21 |
+| Security steps | 9 | 16 | 18 |
+| Config lines written | 63 | 245 | 381 |
+| Files written | 2 | 5 | 7 |
+| Components integrated | 2 (4-5 incl. those touched directly) | 6 | 9 |
+| Unattended execution, median (range) | 18.7 min (16.3-22.6), N=4 | 4.2 min (4.2-5.0), N=3 | 8.6 min (8.2-12.4), N=3 |
+
+For scale: NIC itself wrote about 1,400 lines (non-blank, non-comment) of
+platform configuration into the Git repository (38 files), plus Argo CD install
+values held in its code. The like-for-like arm's 381 lines achieve the same
+working end state with far less, which keeps that arm conservative.
+
+Execution time: Nebari's platform takes about 11-12 minutes to settle against
+about 7 for the like-for-like arm. Likely causes (not yet profiled): sync-wave
+ordering, CPU limits on platform pods, and components the by-hand arm omits
+(operator, landing page, realm-setup job). Execution time is unattended
+machine time; it is not operator effort.
 
 ## Read these numbers with the following caveats
 
@@ -29,7 +50,9 @@ Passing runs: nebari 20261214T190407Z, T221410Z, T223149Z; by hand T191153Z, T22
    Nebari 2, by hand 0. Additional debug iterations on kept/dev VMs (outside
    `runs/`): Nebari 5, by hand 1. The by-hand side needed fewer iterations,
    partly because of (3), and partly because NIC is early-stage software
-   ("under heavy development" per its README).
+   ("under heavy development" per its README). Like-for-like arm: 1 recorded
+   failed run, plus 2 fixes on a kept VM (chart key for known hosts; deploy
+   key not used for clone), and Argo CD SSO dropped for parity.
 5. **Hands-on human time is not measured yet.** Needs a timed human run.
 6. **By-hand runbook not yet reviewed** by someone outside the Nebari team.
 
@@ -42,6 +65,9 @@ Passing runs: nebari 20261214T190407Z, T221410Z, T223149Z; by hand T191153Z, T22
 | 3 | data-science-pack namespace must carry `nebari.dev/managed=true`, otherwise the operator skips the NebariApp and the hub crash-loops (missing `/etc/oauth/issuer-url`) | `managedNamespaceMetadata` in the Application | 3 config lines |
 | 4 | Hub's OAuth token exchange fails TLS against the self-signed cluster CA even though the pack's merged CA bundle works for curl/python in the same container | `keycloak.backchannelURL` in-cluster | 1 config line |
 | 5 | data-science-pack lets every realm user in (`allow_all = True`); restricting to a group needs a hub config override | `hub.extraConfig` snippet | 3 config lines |
+
+| 6 | Argo CD single sign-on is configured but broken with a self-signed CA (argocd-server cannot verify Keycloak: x509 unknown authority); admin password login only | none; the like-for-like arm omits Argo CD SSO for parity | not counted |
+| 7 | `nic deploy` waits up to 5 minutes for the gateway's load balancer and gives up before it is ready (it continues, but the wait is spent inside the deploy command) | none | part of execution time |
 
 Issues 1, 2 and 4 would not appear on a cloud deployment with a public Git
 host and public certificates; they are specific to self-hosted/self-signed

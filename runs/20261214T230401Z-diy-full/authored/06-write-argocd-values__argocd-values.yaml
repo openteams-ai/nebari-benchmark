@@ -1,0 +1,25 @@
+dex:
+  enabled: false
+configs:
+  params:
+    server.insecure: true
+  repositories:
+    envoyproxy-oci:
+      name: envoyproxy
+      url: docker.io/envoyproxy
+      type: helm
+      enableOCI: "true"
+  cm:
+    url: https://argocd.192-168-122-78.sslip.io
+    oidc.config: |
+      name: Keycloak
+      issuer: https://keycloak.192-168-122-78.sslip.io/realms/bench
+      clientID: argocd
+      clientSecret: $oidc.keycloak.clientSecret
+      requestedScopes: [openid, profile, email, groups]
+  rbac:
+    policy.default: ""
+    scopes: "[groups]"
+    policy.csv: |
+      g, /argocd-admins, role:admin
+      g, /argocd-viewers, role:readonly

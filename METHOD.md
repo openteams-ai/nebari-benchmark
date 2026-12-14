@@ -60,8 +60,8 @@ time are the headline numbers.
 
 - Every run starts from a fresh VM built from the locked image. The VM is
   destroyed afterwards. Only the evidence directory is kept.
-- Both arms run on the same host, same VM size, same versions file.
-- Cold image pulls on every run (no registry cache), for both arms.
+- All arms run on the same host, same VM size, same versions file.
+- Cold image pulls on every run (no registry cache), for every arm.
 - Host load is sampled every 10 s during each run and stored with the run, so
   contention from other work on the host is visible.
 - N >= 3 passing runs per arm. Report median and range.

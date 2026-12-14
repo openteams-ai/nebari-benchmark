@@ -1,3 +1,4 @@
 arm,steps,security_steps,files_authored,lines_authored,components,passing_runs,failed_attempts,exec_minutes_median,exec_minutes_min,exec_minutes_max
 diy,21,16,5,245,6,3,0,4.2,4.2,5.0
-nebari,11,9,2,63,2,3,2,17.5,16.3,22.6
+diy-full,21,18,7,381,9,3,1,8.6,8.2,12.4
+nebari,11,9,2,63,2,4,2,18.7,16.3,22.6

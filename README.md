@@ -1,8 +1,13 @@
 # nebari-benchmark
 
 A reproducible measurement of operator effort: going from a bare Kubernetes
-cluster to an SSO-protected, group-restricted JupyterHub over TLS, once with
-Nebari (NIC) and once by hand with upstream components.
+cluster to an SSO-protected, group-restricted JupyterHub over TLS, with
+Nebari (NIC) and by hand with upstream components. Three arms:
+
+- `nebari`: NIC plus the data-science-pack
+- `diy`: minimum by hand, only what the end state needs
+- `diy-full`: like-for-like by hand, the platform NIC installs (GitOps and all)
+  built from the same charts at NIC's versions
 
 - What "done" means: [`spec/end-state.md`](spec/end-state.md)
 - How steps, time and config are counted: [`METHOD.md`](METHOD.md)
@@ -18,7 +23,8 @@ sslip.io DNS).
 ```bash
 infra/vm.sh image                 # fetch and verify the locked base image (once)
 harness/run.sh nebari             # one run of the Nebari arm
-harness/run.sh diy                # one run of the by-hand arm
+harness/run.sh diy                # one run of the minimum by-hand arm
+harness/run.sh diy-full           # one run of the like-for-like by-hand arm
 python3 results/aggregate.py      # summary table from every run in runs/
 ```
 

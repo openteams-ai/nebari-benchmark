@@ -1,0 +1,10 @@
+NAMESPACE   NAME                      SYNC STATUS   HEALTH STATUS
+argocd      cert-manager              Synced        Healthy
+argocd      cloudnative-pg            Synced        Healthy
+argocd      envoy-gateway             Synced        Healthy
+argocd      jupyterhub                Synced        Healthy
+argocd      keycloak                  Synced        Healthy
+argocd      opentelemetry-collector   Synced        Healthy
+argocd      platform-config           Synced        Healthy
+argocd      root                      Synced        Healthy
+argocd      trust-manager             Synced        Healthy

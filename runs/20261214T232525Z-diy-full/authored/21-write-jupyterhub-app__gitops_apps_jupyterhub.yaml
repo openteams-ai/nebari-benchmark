@@ -1,0 +1,59 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: jupyterhub
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://hub.jupyter.org/helm-chart/
+    chart: jupyterhub
+    targetRevision: 4.5.0
+    helm:
+      releaseName: hub
+      valuesObject:
+        proxy:
+          service:
+            type: ClusterIP
+        hub:
+          extraEnv:
+            OAUTH_CLIENT_SECRET:
+              valueFrom:
+                secretKeyRef: {name: hub-oidc, key: client-secret}
+          config:
+            JupyterHub:
+              authenticator_class: generic-oauth
+            Authenticator:
+              auto_login: true
+            GenericOAuthenticator:
+              client_id: jupyterhub
+              oauth_callback_url: https://hub.192-168-122-179.sslip.io/hub/oauth_callback
+              authorize_url: https://keycloak.192-168-122-179.sslip.io/realms/bench/protocol/openid-connect/auth
+              token_url: http://keycloak-keycloakx-http.keycloak.svc:8080/realms/bench/protocol/openid-connect/token
+              userdata_url: http://keycloak-keycloakx-http.keycloak.svc:8080/realms/bench/protocol/openid-connect/userinfo
+              login_service: Keycloak
+              username_claim: preferred_username
+              scope: [openid, profile, email, groups]
+              manage_groups: true
+              auth_state_groups_key: oauth_user.groups
+              allowed_groups: [/team-a]
+              allow_all: false
+        singleuser:
+          storage:
+            type: none
+  destination: {server: https://kubernetes.default.svc, namespace: jupyterhub}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: hub
+  namespace: jupyterhub
+spec:
+  parentRefs:
+    - {name: main, namespace: gateway, sectionName: https}
+  hostnames: ["hub.192-168-122-179.sslip.io"]
+  rules:
+    - backendRefs:
+        - {name: proxy-public, port: 80}

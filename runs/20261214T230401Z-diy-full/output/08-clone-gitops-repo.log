@@ -1,0 +1,5 @@
+git@192.168.122.78: Permission denied (publickey).
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.

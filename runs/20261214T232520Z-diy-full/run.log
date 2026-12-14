@@ -1,0 +1,61 @@
+ssh: connect to host 192.168.122.151 port 22: Connection refused
+ssh: connect to host 192.168.122.151 port 22: Connection refused
+== baseline (not counted) on bench-diy-full-232520 192.168.122.151
+== arm: diy-full
+[01] command  install-helm                                  1.8s ok
+[02] command  create-deploy-key                             0.3s ok
+[03] ui       create-gitops-repo                            0.4s ok
+[04] command  trust-git-host-key                            0.7s ok
+[05] command  create-platform-secrets                       0.8s ok
+[06] edit     write-argocd-values                           0.3s ok
+[07] command  install-argocd                               39.6s ok
+[08] command  clone-gitops-repo                             1.8s ok
+[09] edit     write-platform-apps                           0.3s ok
+[10] edit     write-pki                                     0.3s ok
+[11] edit     write-gateway                                 0.3s ok
+[12] edit     write-keycloak-db                             0.3s ok
+[13] edit     write-root-app                                0.3s ok
+[14] command  commit-and-bootstrap                          1.1s ok
+[15] wait     wait-platform                               283.2s ok
+[16] ui       create-realm                                  8.3s ok
+[17] ui       create-groups-scope                           4.8s ok
+[18] ui       create-hub-client                             6.6s ok
+[19] ui       create-group-and-users                       15.5s ok
+[20] command  store-client-secret                           5.0s ok
+[21] edit     write-jupyterhub-app                          0.4s ok
+[22] command  commit-hub                                    1.7s ok
+[23] wait     wait-hub                                    141.1s ok
+[24] verify   acceptance-env                                1.0s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 302
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_anon_redirected_to_idp": {
+    "pass": true,
+    "final_url": "https://keycloak.192-168-122-151.sslip.io/realms/bench/protocol/openid-connect/auth?response_type=code&redirect_uri=https%3A%2F%2Fhub.192-168-122-151.sslip.io%2Fhub%2Foauth_callback&client_id=jupyterhub&code_challenge=Vx7cuPAf3ChZBnE3Kt2HnCDZLy09fU4pYbI4ZuneMrc&code_challenge_method=S256&state=eyJzdGF0ZV9pZCI6ICI3NmY3ZmNiMzMwOTQ0MmJjOTI1OTBiN2NmOThmMjA1NCJ9&scope=openid+profile+email+groups"
+  },
+  "E5_alice_allowed": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.192-168-122-151.sslip.io/hub/spawn-pending/alice",
+    "denied": false,
+    "on_idp": false,
+    "pass": true
+  },
+  "E6_bob_denied": {
+    "ok": true,
+    "status": 403,
+    "final_url": "https://hub.192-168-122-151.sslip.io/hub/oauth_callback?state=eyJzdGF0ZV9pZCI6ICI5NzcwYmNkYmRiZmU0MjE4YmNkOGVjODYzZTRjZWI0YyJ9&session_state=iJnvX83iYww-ulwAAwh6aBTj&iss=https%3A%2F%2Fkeycloak.192-168-122-151.sslip.io%2Frealms%2Fbench&code=cb69d52a-d678-908d-61e2-eaf906eff4e0.iJnvX83iYww-ulwAAwh6aBTj.ea7b8b0d-3afc-4b82-be14-adaaea623bea",
+    "denied": true,
+    "on_idp": false,
+    "pass": true
+  },
+  "pass": true
+}
+run 20261214T232520Z-diy-full: pass -> /home/geraci/nebari-benchmark/runs/20261214T232520Z-diy-full
