@@ -107,10 +107,9 @@ steps:
     security: true
     desc: Create group team-a and users alice (in team-a) and bob in the Keycloak admin console
     ui_equivalent: "Keycloak admin console, realm nebari: Groups > Create 'team-a'; Users > Add alice (join team-a, set password); Users > Add bob (set password)"
-    # VERIFY: admin secret name/keys and keycloak pod name under NIC 0.19
     run: |
-      pw=$(nic outputs -f ~/nebari-config.yaml --show-secrets -o json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["keycloak"]["admin_password"])')
-      kc() { kubectl -n keycloak exec deploy/keycloak -- /opt/keycloak/bin/kcadm.sh "$@"; }
+      pw=$(nic outputs -f ~/nebari-config.yaml --show-secrets --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["keycloak_admin_password"])')
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
       kc config credentials --server http://localhost:8080 --realm master --user admin --password "$pw"
       kc create groups -r nebari -s name=team-a
       gid=$(kc get groups -r nebari -q search=team-a --fields id --format csv --noquotes | head -1)
