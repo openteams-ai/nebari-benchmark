@@ -27,9 +27,19 @@ One step is one discrete operator action:
 | `wait` | no | waiting for rollout or sync. Timed, but not an action |
 | `verify` | no | checks the operator would run. Timed, not counted |
 
-Each counted step also carries `security: true/false`. A step is a security
-step if it exists to configure TLS, identity, authorization, secrets, or
-network isolation.
+Each counted step also carries `security: true/false`, by one rule applied
+to both arms: a step is a security step if any part of it
+
+- creates, stores or grants a credential, key or trust (passwords, deploy
+  keys, host keys, CAs, OIDC client secrets), or
+- installs a component whose purpose is TLS, identity or authorization
+  (cert-manager, Keycloak), or
+- writes or applies configuration for TLS, identity, authorization or
+  network isolation (an "apply" step inherits the tag of what it applies).
+
+A step that only routes traffic or installs a general tool is not tagged.
+The rule was tightened after an independent audit found the first tagging
+favored Nebari; see results/findings.md.
 
 ## Metrics
 

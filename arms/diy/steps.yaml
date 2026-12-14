@@ -170,6 +170,7 @@ steps:
 
   - id: apply-gateway
     kind: command
+    security: true
     desc: Apply the gateway and wait for it to be programmed
     run: |
       kubectl apply -f ~/diy/gateway.yaml
@@ -418,6 +419,7 @@ steps:
 
   - id: install-jupyterhub
     kind: command
+    security: true
     desc: Install Zero to JupyterHub
     timeout: 1200
     run: |

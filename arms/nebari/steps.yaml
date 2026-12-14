@@ -1,7 +1,6 @@
 # Nebari arm: NIC on an existing k3s cluster + the data-science-pack (JupyterHub),
 # restricted to group team-a.
-# STATUS: draft, not yet run end to end. Details marked VERIFY are settled on the
-# first live runs; every attempt is kept in runs/.
+# STATUS: passing end to end; every measured attempt is kept in runs/.
 arm: nebari
 components:
   - nebari-infrastructure-core (nic)
@@ -29,6 +28,7 @@ steps:
 
   - id: create-gitops-repo
     kind: ui
+    security: true
     desc: Create an empty GitOps repository on the Git server and add the deploy key with write access
     ui_equivalent: "GitLab: New project 'bench-gitops'; Settings > Repository > Deploy keys > add key, grant write"
     run: |
@@ -47,6 +47,7 @@ steps:
 
   - id: write-nebari-config
     kind: edit
+    security: true
     desc: Write the one Nebari config file
     file: ~/nebari-config.yaml
     content: |
@@ -70,6 +71,7 @@ steps:
 
   - id: nic-deploy
     kind: command
+    security: true
     desc: Deploy the platform (ArgoCD, Envoy Gateway, cert-manager, Keycloak, operator, landing page)
     timeout: 2400
     run: |
@@ -128,6 +130,7 @@ steps:
 
   - id: write-pack-application
     kind: edit
+    security: true
     desc: Add the data-science-pack to the GitOps repo, hub restricted to group team-a
     file: ~/gitops/clusters/bench/apps/data-science-pack.yaml
     content: |
@@ -182,6 +185,7 @@ steps:
 
   - id: commit-pack
     kind: command
+    security: true
     desc: Commit and push the pack to the GitOps repo (ArgoCD picks it up)
     run: |
       cd ~/gitops && git add clusters/bench/apps/data-science-pack.yaml

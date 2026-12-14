@@ -7,10 +7,10 @@ Runs: `runs/20261214T190407Z-nebari`, `runs/20261214T191153Z-diy`.
 | Metric | Nebari | By hand | Difference |
 |---|---|---|---|
 | Operator steps | 11 | 21 | 48% fewer |
-| Security steps | 4 | 14 | 71% fewer |
+| Security steps | 9 | 16 | 44% fewer |
 | Config lines written | 63 | 245 | 74% fewer |
 | Files written | 2 | 5 | |
-| Components the operator integrates | 2 | 6 | |
+| Components the operator integrates | 2 (4-5 counting ArgoCD, Keycloak, Git server touched directly) | 6 (5 without Helm) | |
 | Execution wall-clock | 22.6 min | 5.0 min | Nebari slower |
 
 ## Read these numbers with the following caveats
@@ -53,3 +53,23 @@ GitOps (ArgoCD) with the whole platform in a Git repo, an OpenTelemetry
 collector, a landing page, operator-provisioned per-app OIDC clients and TLS
 certificates, a managed Postgres (CloudNativePG) for Keycloak, and a
 cluster-wide CA trust bundle.
+
+## Independent audit (2026-12-14)
+
+A reviewer with no part in writing the runbooks recounted everything from the
+YAML and the run evidence. Counts matched exactly; authored files match the
+runbooks byte for byte; steps.jsonl matches the YAML. Changes made as a result:
+
+- **Security tagging made consistent** (rule now written in METHOD.md). The
+  first tagging left Nebari's `nic-deploy`, `write-nebari-config`,
+  `write-pack-application`, `commit-pack` and `create-gitops-repo` untagged
+  while DIY's equivalents were tagged. Security steps went from 4 vs 14
+  (71% fewer) to 9 vs 16 (44% fewer).
+- **Steps should be quoted as a range.** A leaner by-hand runbook (merge the
+  hub route into the gateway file, apply files together, drop the two
+  `decision` steps) is about 15-17 steps. Present Nebari 11 vs by hand 15-21.
+- **Disclosed:** the uncounted baseline creates a Git server that only the
+  Nebari arm uses. Most programs already have one (GitLab), but it is a
+  prerequisite the by-hand arm does not need.
+- **Not to be presented:** failed attempts (2 vs 0); hindsight bias makes it
+  meaningless.
