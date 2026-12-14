@@ -54,7 +54,7 @@ def authored_lines(text: str) -> int:
 
 def ssh(base: list[str], script: str, timeout: int, log: Path, stdin: str | None = None) -> int:
     """Run a bash script in the VM. Output goes to log. Returns rc (124 on timeout)."""
-    remote = "bash -lc " + shlex.quote("set -euo pipefail\n" + script)
+    remote = "bash -c " + shlex.quote("set -euo pipefail\n" + script)
     with log.open("ab") as fh:
         try:
             p = subprocess.run(base + [remote], input=stdin.encode() if stdin is not None else None,
