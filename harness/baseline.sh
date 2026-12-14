@@ -20,4 +20,9 @@ for d in coredns local-path-provisioner; do
   kubectl -n kube-system rollout status deploy/\$d --timeout=300s >/dev/null
 done
 kubectl get nodes -o wide
+# Stand-in for the Git server a program already has (GitLab, GitHub, ...):
+# an SSH-only 'git' account on the VM. Creating repos and keys on it is arm work.
+sudo useradd -m -s /usr/bin/git-shell git 2>/dev/null || true
+sudo install -d -o git -g git -m 0700 /home/git/.ssh
+sudo install -d -o git -g git -m 0755 /srv/git
 EOF

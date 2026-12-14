@@ -20,11 +20,23 @@ steps:
       tar xzf "$tgz" nic && sudo install -m 0755 nic /usr/local/bin/nic
       nic version
 
-  - id: create-gitops-dir
+  - id: create-deploy-key
     kind: command
-    desc: Create a local directory for the GitOps repository (readable by ArgoCD's repo-server via hostPath)
+    security: true
+    desc: Generate an SSH deploy key for the GitOps repository
     run: |
-      sudo install -d -o "$USER" -g "$USER" -m 0755 /srv/gitops
+      ssh-keygen -q -t ed25519 -N '' -C nebari-gitops -f ~/.ssh/nebari-gitops
+
+  - id: create-gitops-repo
+    kind: ui
+    desc: Create an empty GitOps repository on the Git server and add the deploy key with write access
+    ui_equivalent: "GitLab: New project 'bench-gitops'; Settings > Repository > Deploy keys > add key, grant write"
+    run: |
+      sudo -u git git init -q --bare -b main /srv/git/bench.git
+      sudo tee -a /home/git/.ssh/authorized_keys < ~/.ssh/nebari-gitops.pub >/dev/null
+      sudo chown git:git /home/git/.ssh/authorized_keys; sudo chmod 600 /home/git/.ssh/authorized_keys
+      t=$(mktemp -d); git -C $t init -q -b main; git -C $t -c user.name=bench -c user.email=bench@example.test commit -q --allow-empty -m init
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git -C $t push -q ssh://git@${VM_IP}/srv/git/bench.git main
 
   - id: write-nebari-config
     kind: edit
@@ -41,15 +53,22 @@ steps:
           context: default
           storage_class: local-path
       repository:
-        local:
-          path: /srv/gitops/bench
+        existing:
+          url: ssh://git@${VM_IP}/srv/git/bench.git
           branch: main
+          path: clusters/bench
+          auth:
+            ssh:
+              env: GIT_SSH_KEY
+            insecure_skip_host_key_verification: true
 
   - id: nic-deploy
     kind: command
     desc: Deploy the platform (ArgoCD, Envoy Gateway, cert-manager, Keycloak, operator, landing page)
     timeout: 2400
-    run: nic deploy -f ~/nebari-config.yaml
+    run: |
+      export GIT_SSH_KEY="$(cat ~/.ssh/nebari-gitops)"
+      nic deploy -f ~/nebari-config.yaml
 
   - id: wait-foundational
     kind: wait
@@ -81,10 +100,16 @@ steps:
       uid=$(kc get users -r nebari -q username=alice --fields id --format csv --noquotes | head -1)
       kc update users/$uid/groups/$gid -r nebari -s realm=nebari -s userId=$uid -s groupId=$gid -n
 
+  - id: clone-gitops-repo
+    kind: command
+    desc: Clone the GitOps repository NIC populated
+    run: |
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git clone -q ssh://git@${VM_IP}/srv/git/bench.git ~/gitops
+
   - id: write-pack-application
     kind: edit
     desc: Add the data-science-pack to the GitOps repo, hub restricted to group team-a
-    file: /srv/gitops/bench/apps/data-science-pack.yaml
+    file: ~/gitops/clusters/bench/apps/data-science-pack.yaml
     content: |
       apiVersion: argoproj.io/v1alpha1
       kind: Application
@@ -131,9 +156,11 @@ steps:
 
   - id: commit-pack
     kind: command
-    desc: Commit the pack to the GitOps repo (ArgoCD picks it up)
+    desc: Commit and push the pack to the GitOps repo (ArgoCD picks it up)
     run: |
-      cd /srv/gitops/bench && git add apps/data-science-pack.yaml && git commit -qm "Add data-science-pack for team-a"
+      cd ~/gitops && git add clusters/bench/apps/data-science-pack.yaml
+      git -c user.name=bench -c user.email=bench@example.test commit -qm "Add data-science-pack for team-a"
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git push -q origin main
 
   - id: wait-hub
     kind: wait
