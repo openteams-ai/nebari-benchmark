@@ -1,44 +1,470 @@
 # By-hand arm: upstream components wired together to reach the same end state.
-# STATUS: outline. Each step below becomes concrete commands/files while the
-# runbook is developed on live VMs; every development attempt is kept in runs/.
-# Written to represent a competent platform engineer following upstream docs.
+# Written to represent a competent platform engineer following upstream docs,
+# with hindsight (known pitfalls avoided), which undercounts real-world effort.
 arm: diy
 components:
   - helm
   - cert-manager
   - envoy-gateway (Gateway API)
-  - postgresql (for Keycloak)
+  - postgresql
   - keycloak
-  - zero-to-jupyterhub (+ GenericOAuthenticator)
+  - zero-to-jupyterhub (GenericOAuthenticator)
 
 steps:
-  - {id: choose-ingress, kind: decision, desc: "Choose an ingress / Gateway API implementation (Envoy Gateway, to match Nebari's)"}
-  - {id: choose-idp, kind: decision, security: true, desc: "Choose an identity provider and how to run its database"}
-  - {id: install-helm, kind: command, desc: "Install Helm ${HELM_VERSION} and verify checksum", run: "echo TODO; exit 1"}
-  # TLS
-  - {id: install-cert-manager, kind: command, security: true, desc: "Install cert-manager ${CERT_MANAGER_VERSION} with Gateway API support", run: "echo TODO; exit 1"}
-  - {id: write-ca-issuer, kind: edit, security: true, desc: "Self-signed root, CA ClusterIssuer, wildcard Certificate", file: ~/diy/pki.yaml, content: "# TODO\n"}
-  - {id: apply-ca-issuer, kind: command, security: true, desc: "Apply PKI manifests", run: "echo TODO; exit 1"}
-  # Gateway
-  - {id: install-envoy-gateway, kind: command, desc: "Install Envoy Gateway ${ENVOY_GATEWAY_VERSION}", run: "echo TODO; exit 1"}
-  - {id: write-gateway, kind: edit, security: true, desc: "GatewayClass, Gateway with HTTPS listener on the wildcard cert, HTTP->HTTPS redirect", file: ~/diy/gateway.yaml, content: "# TODO\n"}
-  - {id: apply-gateway, kind: command, desc: "Apply gateway manifests", run: "echo TODO; exit 1"}
-  # Identity
-  - {id: create-idp-secrets, kind: command, security: true, desc: "Generate and store Keycloak admin and database passwords as Secrets", run: "echo TODO; exit 1"}
-  - {id: write-keycloak, kind: edit, security: true, desc: "Postgres + Keycloak manifests/values (hostname, proxy headers, DB)", file: ~/diy/keycloak.yaml, content: "# TODO\n"}
-  - {id: apply-keycloak, kind: command, security: true, desc: "Install Postgres and Keycloak", run: "echo TODO; exit 1"}
-  - {id: route-keycloak, kind: edit, desc: "HTTPRoute for keycloak.<domain>", file: ~/diy/keycloak-route.yaml, content: "# TODO\n"}
-  - {id: wait-keycloak, kind: wait, desc: "Wait for Keycloak", run: "echo TODO; exit 1"}
-  - {id: create-realm, kind: ui, security: true, desc: "Create realm", ui_equivalent: "Keycloak admin: Create realm", run: "echo TODO; exit 1"}
-  - {id: create-groups-scope, kind: ui, security: true, desc: "Add a 'groups' client scope with a group-membership mapper (full path)", ui_equivalent: "Client scopes > Create > Mappers > Group Membership", run: "echo TODO; exit 1"}
-  - {id: create-oidc-client, kind: ui, security: true, desc: "Create confidential OIDC client for JupyterHub with redirect URI, attach groups scope", ui_equivalent: "Clients > Create client ...", run: "echo TODO; exit 1"}
-  - {id: create-group-and-users, kind: ui, security: true, desc: "Create group team-a and users alice (in team-a) and bob", ui_equivalent: "Groups > Create; Users > Add x2; set passwords; join group", run: "echo TODO; exit 1"}
-  - {id: store-client-secret, kind: command, security: true, desc: "Copy the client secret into a Kubernetes Secret for the hub", run: "echo TODO; exit 1"}
-  # Capability
-  - {id: write-jupyterhub-values, kind: edit, security: true, desc: "Z2JH values: GenericOAuthenticator against Keycloak, allowed_groups /team-a, CA trust for the IdP", file: ~/diy/jupyterhub-values.yaml, content: "# TODO\n"}
-  - {id: install-jupyterhub, kind: command, desc: "Install Zero to JupyterHub ${Z2JH_CHART_VERSION}", run: "echo TODO; exit 1"}
-  - {id: route-jupyterhub, kind: edit, desc: "HTTPRoute for hub.<domain>", file: ~/diy/hub-route.yaml, content: "# TODO\n"}
-  - {id: apply-routes, kind: command, desc: "Apply routes", run: "echo TODO; exit 1"}
-  - {id: trust-ca-in-hub, kind: command, security: true, desc: "Make the hub trust the cluster CA for its backchannel calls to Keycloak", run: "echo TODO; exit 1"}
-  - {id: wait-hub, kind: wait, desc: "Wait for hub", run: "echo TODO; exit 1"}
-  - {id: acceptance-env, kind: verify, desc: "Export CA, write acceptance inputs (not counted)", run: "echo TODO; exit 1"}
+  - id: choose-gateway
+    kind: decision
+    desc: Choose an ingress / Gateway API implementation and how to expose it (Envoy Gateway on the node's load balancer)
+
+  - id: choose-idp
+    kind: decision
+    security: true
+    desc: Choose an identity provider, how to run it, and where its database lives (Keycloak + Postgres in-cluster)
+
+  - id: install-helm
+    kind: command
+    desc: Install Helm and verify its checksum
+    run: |
+      cd /tmp
+      f=helm-${HELM_VERSION}-linux-amd64.tar.gz
+      curl -fsSLO https://get.helm.sh/$f; curl -fsSL https://get.helm.sh/$f.sha256sum | sha256sum -c -
+      tar xzf $f linux-amd64/helm && sudo install -m 0755 linux-amd64/helm /usr/local/bin/helm
+      helm version --short
+
+  # ---------------------------------------------------------------- TLS
+  - id: install-cert-manager
+    kind: command
+    security: true
+    desc: Install cert-manager
+    timeout: 900
+    run: |
+      helm install cert-manager oci://quay.io/jetstack/charts/cert-manager --version ${CERT_MANAGER_VERSION} \
+        -n cert-manager --create-namespace --set crds.enabled=true --wait --timeout 10m
+
+  - id: write-pki
+    kind: edit
+    security: true
+    desc: Self-signed root CA, a CA ClusterIssuer, and the wildcard certificate for the gateway
+    file: ~/diy/pki.yaml
+    content: |
+      apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      metadata:
+        name: selfsigned
+      spec:
+        selfSigned: {}
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: root-ca
+        namespace: cert-manager
+      spec:
+        isCA: true
+        commonName: Bench root CA (${DOMAIN})
+        secretName: root-ca
+        duration: 87600h
+        privateKey:
+          algorithm: ECDSA
+          size: 256
+        issuerRef:
+          name: selfsigned
+          kind: ClusterIssuer
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      metadata:
+        name: root-ca
+      spec:
+        ca:
+          secretName: root-ca
+      ---
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: gateway
+      ---
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: wildcard
+        namespace: gateway
+      spec:
+        secretName: wildcard-tls
+        dnsNames:
+          - "*.${DOMAIN}"
+        issuerRef:
+          name: root-ca
+          kind: ClusterIssuer
+
+  - id: apply-pki
+    kind: command
+    security: true
+    desc: Apply the PKI and wait for the wildcard certificate
+    run: |
+      kubectl apply -f ~/diy/pki.yaml
+      kubectl -n gateway wait certificate/wildcard --for=condition=Ready --timeout=300s
+
+  # ---------------------------------------------------------------- Gateway
+  - id: install-envoy-gateway
+    kind: command
+    desc: Install Envoy Gateway (with Gateway API CRDs)
+    timeout: 900
+    run: |
+      helm install eg oci://docker.io/envoyproxy/gateway-helm --version ${ENVOY_GATEWAY_VERSION} \
+        -n envoy-gateway-system --create-namespace --wait --timeout 10m
+
+  - id: write-gateway
+    kind: edit
+    security: true
+    desc: GatewayClass, Gateway with an HTTPS listener on the wildcard cert, and an HTTP-to-HTTPS redirect
+    file: ~/diy/gateway.yaml
+    content: |
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: GatewayClass
+      metadata:
+        name: eg
+      spec:
+        controllerName: gateway.envoyproxy.io/gatewayclass-controller
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      metadata:
+        name: main
+        namespace: gateway
+      spec:
+        gatewayClassName: eg
+        listeners:
+          - name: http
+            protocol: HTTP
+            port: 80
+            allowedRoutes:
+              namespaces:
+                from: All
+          - name: https
+            protocol: HTTPS
+            port: 443
+            hostname: "*.${DOMAIN}"
+            tls:
+              mode: Terminate
+              certificateRefs:
+                - name: wildcard-tls
+            allowedRoutes:
+              namespaces:
+                from: All
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: https-redirect
+        namespace: gateway
+      spec:
+        parentRefs:
+          - name: main
+            sectionName: http
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+
+  - id: apply-gateway
+    kind: command
+    desc: Apply the gateway and wait for it to be programmed
+    run: |
+      kubectl apply -f ~/diy/gateway.yaml
+      kubectl -n gateway wait gateway/main --for=condition=Programmed --timeout=300s
+
+  # ---------------------------------------------------------------- Identity
+  - id: create-idp-secrets
+    kind: command
+    security: true
+    desc: Generate the Keycloak admin and database passwords and store them as Secrets
+    run: |
+      kubectl create namespace keycloak
+      kubectl -n keycloak create secret generic keycloak-db --from-literal=password="$(openssl rand -base64 24)"
+      kubectl -n keycloak create secret generic keycloak-admin --from-literal=username=admin \
+        --from-literal=password="$(openssl rand -base64 24)"
+
+  - id: write-keycloak
+    kind: edit
+    security: true
+    desc: Postgres and Keycloak (production mode behind the gateway), services and route
+    file: ~/diy/keycloak.yaml
+    content: |
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: postgres
+        namespace: keycloak
+      spec:
+        serviceName: postgres
+        replicas: 1
+        selector:
+          matchLabels: {app: postgres}
+        template:
+          metadata:
+            labels: {app: postgres}
+          spec:
+            containers:
+              - name: postgres
+                image: ${POSTGRES_IMAGE}
+                env:
+                  - {name: POSTGRES_DB, value: keycloak}
+                  - {name: POSTGRES_USER, value: keycloak}
+                  - name: POSTGRES_PASSWORD
+                    valueFrom: {secretKeyRef: {name: keycloak-db, key: password}}
+                  - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+                ports:
+                  - containerPort: 5432
+                volumeMounts:
+                  - {name: data, mountPath: /var/lib/postgresql/data}
+                readinessProbe:
+                  exec: {command: [pg_isready, -U, keycloak]}
+        volumeClaimTemplates:
+          - metadata:
+              name: data
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources: {requests: {storage: 2Gi}}
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: postgres
+        namespace: keycloak
+      spec:
+        selector: {app: postgres}
+        ports:
+          - port: 5432
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: keycloak
+        namespace: keycloak
+      spec:
+        replicas: 1
+        selector:
+          matchLabels: {app: keycloak}
+        template:
+          metadata:
+            labels: {app: keycloak}
+          spec:
+            containers:
+              - name: keycloak
+                image: ${KEYCLOAK_IMAGE}
+                args: [start]
+                env:
+                  - {name: KC_DB, value: postgres}
+                  - {name: KC_DB_URL, value: "jdbc:postgresql://postgres:5432/keycloak"}
+                  - {name: KC_DB_USERNAME, value: keycloak}
+                  - name: KC_DB_PASSWORD
+                    valueFrom: {secretKeyRef: {name: keycloak-db, key: password}}
+                  - {name: KC_HOSTNAME, value: "https://keycloak.${DOMAIN}"}
+                  - {name: KC_HTTP_ENABLED, value: "true"}
+                  - {name: KC_PROXY_HEADERS, value: xforwarded}
+                  - {name: KC_HEALTH_ENABLED, value: "true"}
+                  - name: KC_BOOTSTRAP_ADMIN_USERNAME
+                    valueFrom: {secretKeyRef: {name: keycloak-admin, key: username}}
+                  - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+                    valueFrom: {secretKeyRef: {name: keycloak-admin, key: password}}
+                ports:
+                  - {name: http, containerPort: 8080}
+                  - {name: management, containerPort: 9000}
+                readinessProbe:
+                  httpGet: {path: /health/ready, port: 9000}
+                  periodSeconds: 10
+                  failureThreshold: 60
+      ---
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: keycloak
+        namespace: keycloak
+      spec:
+        selector: {app: keycloak}
+        ports:
+          - {name: http, port: 8080, targetPort: 8080}
+      ---
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: keycloak
+        namespace: keycloak
+      spec:
+        parentRefs:
+          - {name: main, namespace: gateway, sectionName: https}
+        hostnames: ["keycloak.${DOMAIN}"]
+        rules:
+          - backendRefs:
+              - {name: keycloak, port: 8080}
+
+  - id: apply-keycloak
+    kind: command
+    security: true
+    desc: Deploy Postgres and Keycloak
+    run: kubectl apply -f ~/diy/keycloak.yaml
+
+  - id: wait-keycloak
+    kind: wait
+    desc: Wait for Keycloak to be ready
+    timeout: 900
+    run: |
+      kubectl -n keycloak rollout status statefulset/postgres --timeout=600s
+      kubectl -n keycloak rollout status deploy/keycloak --timeout=600s
+
+  - id: create-realm
+    kind: ui
+    security: true
+    desc: Create the realm
+    ui_equivalent: "Keycloak admin console: Create realm 'bench'"
+    run: |
+      kc() { kubectl -n keycloak exec deploy/keycloak -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      pw=$(kubectl -n keycloak get secret keycloak-admin -o jsonpath='{.data.password}' | base64 -d)
+      kc config credentials --server http://localhost:8080 --realm master --user admin --password "$pw"
+      kc create realms -s realm=bench -s enabled=true
+
+  - id: create-groups-scope
+    kind: ui
+    security: true
+    desc: Add a 'groups' client scope with a group-membership mapper (full group paths)
+    ui_equivalent: "Client scopes > Create 'groups' > Mappers > By configuration > Group Membership (full path on, add to ID/access token and userinfo)"
+    run: |
+      kc() { kubectl -n keycloak exec deploy/keycloak -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      sid=$(kc create client-scopes -r bench -s name=groups -s protocol=openid-connect -i)
+      kc create client-scopes/$sid/protocol-mappers/models -r bench -s name=groups -s protocol=openid-connect \
+        -s protocolMapper=oidc-group-membership-mapper \
+        -s 'config."claim.name"=groups' -s 'config."full.path"=true' -s 'config."id.token.claim"=true' \
+        -s 'config."access.token.claim"=true' -s 'config."userinfo.token.claim"=true'
+
+  - id: create-oidc-client
+    kind: ui
+    security: true
+    desc: Create a confidential OIDC client for JupyterHub with its redirect URI and the groups scope
+    ui_equivalent: "Clients > Create client 'jupyterhub' (client authentication on, standard flow, redirect https://hub.<domain>/hub/oauth_callback) > Client scopes > Add 'groups' as Default"
+    run: |
+      kc() { kubectl -n keycloak exec deploy/keycloak -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      cid=$(kc create clients -r bench -s clientId=jupyterhub -s enabled=true -s publicClient=false \
+        -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
+        -s 'redirectUris=["https://hub.${DOMAIN}/hub/oauth_callback"]' -s 'webOrigins=["https://hub.${DOMAIN}"]' -i)
+      sid=$(kc get client-scopes -r bench --fields id,name --format csv --noquotes | awk -F, '$2=="groups"{print $1}')
+      kc update clients/$cid/default-client-scopes/$sid -r bench
+
+  - id: create-group-and-users
+    kind: ui
+    security: true
+    desc: Create group team-a and users alice (in team-a) and bob
+    ui_equivalent: "Groups > Create 'team-a'; Users > Add alice (join team-a, set password); Users > Add bob (set password)"
+    run: |
+      kc() { kubectl -n keycloak exec deploy/keycloak -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      gid=$(kc create groups -r bench -s name=team-a -i)
+      for u in alice bob; do
+        kc create users -r bench -s username=$u -s enabled=true -s email=$u@example.test -s emailVerified=true -s firstName=$u -s lastName=bench
+        kc set-password -r bench --username $u --new-password "bench-$u-pw"
+      done
+      uid=$(kc get users -r bench -q username=alice --fields id --format csv --noquotes | head -1)
+      kc update users/$uid/groups/$gid -r bench -s realm=bench -s userId=$uid -s groupId=$gid -n
+
+  - id: store-client-secret
+    kind: command
+    security: true
+    desc: Copy the client secret from Keycloak into a Kubernetes Secret for the hub
+    run: |
+      kc() { kubectl -n keycloak exec deploy/keycloak -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      cid=$(kc get clients -r bench -q clientId=jupyterhub --fields id --format csv --noquotes | head -1)
+      secret=$(kc get clients/$cid/client-secret -r bench --fields value --format csv --noquotes)
+      kubectl create namespace jupyterhub
+      kubectl -n jupyterhub create secret generic hub-oidc --from-literal=client-secret="$secret"
+
+  # ---------------------------------------------------------------- Capability
+  - id: write-jupyterhub-values
+    kind: edit
+    security: true
+    desc: Zero to JupyterHub values, GenericOAuthenticator against Keycloak, only /team-a allowed
+    file: ~/diy/jupyterhub-values.yaml
+    content: |
+      proxy:
+        service:
+          type: ClusterIP
+      hub:
+        extraEnv:
+          OAUTH_CLIENT_SECRET:
+            valueFrom:
+              secretKeyRef: {name: hub-oidc, key: client-secret}
+        config:
+          JupyterHub:
+            authenticator_class: generic-oauth
+          GenericOAuthenticator:
+            client_id: jupyterhub
+            oauth_callback_url: https://hub.${DOMAIN}/hub/oauth_callback
+            # Browser leg on the public name; token/userinfo legs in-cluster
+            # (the hub does not trust the cluster CA).
+            authorize_url: https://keycloak.${DOMAIN}/realms/bench/protocol/openid-connect/auth
+            token_url: http://keycloak.keycloak.svc:8080/realms/bench/protocol/openid-connect/token
+            userdata_url: http://keycloak.keycloak.svc:8080/realms/bench/protocol/openid-connect/userinfo
+            login_service: Keycloak
+            username_claim: preferred_username
+            scope: [openid, profile, email, groups]
+            manage_groups: true
+            auth_state_groups_key: oauth_user.groups
+            allowed_groups: [/team-a]
+            allow_all: false
+      singleuser:
+        storage:
+          type: none
+
+  - id: install-jupyterhub
+    kind: command
+    desc: Install Zero to JupyterHub
+    timeout: 1200
+    run: |
+      helm install hub jupyterhub --repo https://hub.jupyter.org/helm-chart/ --version ${Z2JH_CHART_VERSION} \
+        -n jupyterhub -f ~/diy/jupyterhub-values.yaml --wait --timeout 15m
+
+  - id: write-hub-route
+    kind: edit
+    desc: Route hub.<domain> to the JupyterHub proxy
+    file: ~/diy/hub-route.yaml
+    content: |
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: hub
+        namespace: jupyterhub
+      spec:
+        parentRefs:
+          - {name: main, namespace: gateway, sectionName: https}
+        hostnames: ["hub.${DOMAIN}"]
+        rules:
+          - backendRefs:
+              - {name: proxy-public, port: 80}
+
+  - id: apply-hub-route
+    kind: command
+    desc: Apply the hub route
+    run: kubectl apply -f ~/diy/hub-route.yaml
+
+  - id: wait-hub
+    kind: wait
+    desc: Wait for the hub to answer through the gateway
+    timeout: 600
+    run: |
+      for i in $(seq 1 60); do
+        code=$(curl -sk -o /dev/null -w '%{http_code}' https://hub.${DOMAIN}/hub/health || true)
+        [ "$code" = 200 ] && exit 0; sleep 5
+      done
+      exit 1
+
+  - id: acceptance-env
+    kind: verify
+    desc: Export the CA and write the acceptance inputs (harness glue, not counted)
+    run: |
+      kubectl -n cert-manager get secret root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
+      cat > ~/acceptance.env <<EOF
+      APP_URL=https://hub.${DOMAIN}/hub/
+      CA_FILE=/home/bench/ca.crt
+      IDP_HOST=keycloak.${DOMAIN}
+      ALICE_PASSWORD=bench-alice-pw
+      BOB_PASSWORD=bench-bob-pw
+      EOF
