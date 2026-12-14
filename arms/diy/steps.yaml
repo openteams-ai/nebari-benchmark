@@ -1,0 +1,44 @@
+# By-hand arm: upstream components wired together to reach the same end state.
+# STATUS: outline. Each step below becomes concrete commands/files while the
+# runbook is developed on live VMs; every development attempt is kept in runs/.
+# Written to represent a competent platform engineer following upstream docs.
+arm: diy
+components:
+  - helm
+  - cert-manager
+  - envoy-gateway (Gateway API)
+  - postgresql (for Keycloak)
+  - keycloak
+  - zero-to-jupyterhub (+ GenericOAuthenticator)
+
+steps:
+  - {id: choose-ingress, kind: decision, desc: "Choose an ingress / Gateway API implementation (Envoy Gateway, to match Nebari's)"}
+  - {id: choose-idp, kind: decision, security: true, desc: "Choose an identity provider and how to run its database"}
+  - {id: install-helm, kind: command, desc: "Install Helm ${HELM_VERSION} and verify checksum", run: "echo TODO; exit 1"}
+  # TLS
+  - {id: install-cert-manager, kind: command, security: true, desc: "Install cert-manager ${CERT_MANAGER_VERSION} with Gateway API support", run: "echo TODO; exit 1"}
+  - {id: write-ca-issuer, kind: edit, security: true, desc: "Self-signed root, CA ClusterIssuer, wildcard Certificate", file: ~/diy/pki.yaml, content: "# TODO\n"}
+  - {id: apply-ca-issuer, kind: command, security: true, desc: "Apply PKI manifests", run: "echo TODO; exit 1"}
+  # Gateway
+  - {id: install-envoy-gateway, kind: command, desc: "Install Envoy Gateway ${ENVOY_GATEWAY_VERSION}", run: "echo TODO; exit 1"}
+  - {id: write-gateway, kind: edit, security: true, desc: "GatewayClass, Gateway with HTTPS listener on the wildcard cert, HTTP->HTTPS redirect", file: ~/diy/gateway.yaml, content: "# TODO\n"}
+  - {id: apply-gateway, kind: command, desc: "Apply gateway manifests", run: "echo TODO; exit 1"}
+  # Identity
+  - {id: create-idp-secrets, kind: command, security: true, desc: "Generate and store Keycloak admin and database passwords as Secrets", run: "echo TODO; exit 1"}
+  - {id: write-keycloak, kind: edit, security: true, desc: "Postgres + Keycloak manifests/values (hostname, proxy headers, DB)", file: ~/diy/keycloak.yaml, content: "# TODO\n"}
+  - {id: apply-keycloak, kind: command, security: true, desc: "Install Postgres and Keycloak", run: "echo TODO; exit 1"}
+  - {id: route-keycloak, kind: edit, desc: "HTTPRoute for keycloak.<domain>", file: ~/diy/keycloak-route.yaml, content: "# TODO\n"}
+  - {id: wait-keycloak, kind: wait, desc: "Wait for Keycloak", run: "echo TODO; exit 1"}
+  - {id: create-realm, kind: ui, security: true, desc: "Create realm", ui_equivalent: "Keycloak admin: Create realm", run: "echo TODO; exit 1"}
+  - {id: create-groups-scope, kind: ui, security: true, desc: "Add a 'groups' client scope with a group-membership mapper (full path)", ui_equivalent: "Client scopes > Create > Mappers > Group Membership", run: "echo TODO; exit 1"}
+  - {id: create-oidc-client, kind: ui, security: true, desc: "Create confidential OIDC client for JupyterHub with redirect URI, attach groups scope", ui_equivalent: "Clients > Create client ...", run: "echo TODO; exit 1"}
+  - {id: create-group-and-users, kind: ui, security: true, desc: "Create group team-a and users alice (in team-a) and bob", ui_equivalent: "Groups > Create; Users > Add x2; set passwords; join group", run: "echo TODO; exit 1"}
+  - {id: store-client-secret, kind: command, security: true, desc: "Copy the client secret into a Kubernetes Secret for the hub", run: "echo TODO; exit 1"}
+  # Capability
+  - {id: write-jupyterhub-values, kind: edit, security: true, desc: "Z2JH values: GenericOAuthenticator against Keycloak, allowed_groups /team-a, CA trust for the IdP", file: ~/diy/jupyterhub-values.yaml, content: "# TODO\n"}
+  - {id: install-jupyterhub, kind: command, desc: "Install Zero to JupyterHub ${Z2JH_CHART_VERSION}", run: "echo TODO; exit 1"}
+  - {id: route-jupyterhub, kind: edit, desc: "HTTPRoute for hub.<domain>", file: ~/diy/hub-route.yaml, content: "# TODO\n"}
+  - {id: apply-routes, kind: command, desc: "Apply routes", run: "echo TODO; exit 1"}
+  - {id: trust-ca-in-hub, kind: command, security: true, desc: "Make the hub trust the cluster CA for its backchannel calls to Keycloak", run: "echo TODO; exit 1"}
+  - {id: wait-hub, kind: wait, desc: "Wait for hub", run: "echo TODO; exit 1"}
+  - {id: acceptance-env, kind: verify, desc: "Export CA, write acceptance inputs (not counted)", run: "echo TODO; exit 1"}

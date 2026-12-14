@@ -1,0 +1,16 @@
+#cloud-config
+# Minimal, identical guest for every run. Keep this file small: anything added
+# here becomes part of both arms' baseline.
+hostname: ${VM_NAME}
+users:
+  - name: bench
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${SSH_PUBKEY}
+# Background apt work would add noise to timings and can hold the dpkg lock.
+package_update: false
+package_upgrade: false
+bootcmd:
+  - [systemctl, mask, --now, unattended-upgrades.service, apt-daily.timer, apt-daily-upgrade.timer]
