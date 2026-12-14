@@ -1,0 +1,41 @@
+NAMESPACE                NAME                                                         TYPE           CLUSTER-IP      EXTERNAL-IP       PORT(S)                                                            AGE
+argocd                   service/argocd-applicationset-controller                     ClusterIP      10.43.144.115   <none>            7000/TCP                                                           22m
+argocd                   service/argocd-redis                                         ClusterIP      10.43.34.163    <none>            6379/TCP                                                           22m
+argocd                   service/argocd-repo-server                                   ClusterIP      10.43.139.160   <none>            8081/TCP                                                           22m
+argocd                   service/argocd-server                                        ClusterIP      10.43.2.116     <none>            80/TCP,443/TCP                                                     22m
+cert-manager             service/cert-manager                                         ClusterIP      10.43.90.140    <none>            9402/TCP                                                           15m
+cert-manager             service/cert-manager-cainjector                              ClusterIP      10.43.145.202   <none>            9402/TCP                                                           15m
+cert-manager             service/cert-manager-webhook                                 ClusterIP      10.43.115.236   <none>            443/TCP,9402/TCP                                                   15m
+cert-manager             service/trust-manager                                        ClusterIP      10.43.82.204    <none>            443/TCP                                                            14m
+cert-manager             service/trust-manager-metrics                                ClusterIP      10.43.192.233   <none>            9402/TCP                                                           14m
+cnpg-system              service/cnpg-webhook-service                                 ClusterIP      10.43.75.53     <none>            443/TCP                                                            15m
+default                  service/kubernetes                                           ClusterIP      10.43.0.1       <none>            443/TCP                                                            23m
+envoy-gateway-system     service/envoy-envoy-gateway-system-nebari-gateway-be66687c   LoadBalancer   10.43.109.173   192.168.122.106   80:31042/TCP,443:30836/TCP                                         12m
+envoy-gateway-system     service/envoy-gateway                                        ClusterIP      10.43.223.23    <none>            18000/TCP,18001/TCP,18002/TCP,19001/TCP,9443/TCP                   14m
+jupyterhub               service/hub                                                  ClusterIP      10.43.7.113     <none>            8081/TCP,10202/TCP                                                 81s
+jupyterhub               service/proxy-api                                            ClusterIP      10.43.214.100   <none>            8001/TCP                                                           81s
+jupyterhub               service/proxy-public                                         ClusterIP      10.43.213.122   <none>            80/TCP                                                             81s
+keycloak                 service/keycloak-db-r                                        ClusterIP      10.43.19.175    <none>            5432/TCP                                                           14m
+keycloak                 service/keycloak-db-ro                                       ClusterIP      10.43.226.19    <none>            5432/TCP                                                           14m
+keycloak                 service/keycloak-db-rw                                       ClusterIP      10.43.96.178    <none>            5432/TCP                                                           14m
+keycloak                 service/keycloak-keycloakx-headless                          ClusterIP      None            <none>            8080/TCP                                                           13m
+keycloak                 service/keycloak-keycloakx-http                              ClusterIP      10.43.230.214   <none>            9000/TCP,8080/TCP,8443/TCP                                         13m
+kube-system              service/kube-dns                                             ClusterIP      10.43.0.10      <none>            53/UDP,53/TCP,9153/TCP                                             22m
+kube-system              service/metrics-server                                       ClusterIP      10.43.196.184   <none>            443/TCP                                                            22m
+monitoring               service/opentelemetry-collector                              ClusterIP      10.43.228.44    <none>            6831/UDP,14250/TCP,14268/TCP,8888/TCP,4317/TCP,4318/TCP,9411/TCP   15m
+nebari-operator-system   service/nebari-operator-controller-manager-metrics-service   ClusterIP      10.43.11.219    <none>            8443/TCP                                                           15m
+nebari-system            service/nebari-landing-frontend                              ClusterIP      10.43.114.185   <none>            8080/TCP                                                           14m
+nebari-system            service/nebari-landing-health-prober                         ClusterIP      10.43.179.157   <none>            8081/TCP                                                           14m
+nebari-system            service/nebari-landing-redis-headless                        ClusterIP      None            <none>            6379/TCP                                                           14m
+nebari-system            service/nebari-landing-redis-master                          ClusterIP      10.43.245.49    <none>            6379/TCP                                                           14m
+nebari-system            service/nebari-landing-webapi                                ClusterIP      10.43.35.211    <none>            8080/TCP                                                           14m
+
+NAMESPACE              NAME                                               CLASS           ADDRESS           PROGRAMMED   AGE
+envoy-gateway-system   gateway.gateway.networking.k8s.io/nebari-gateway   envoy-gateway   192.168.122.106   True         12m
+
+NAMESPACE              NAME                                                                                   HOSTNAMES                               AGE
+argocd                 httproute.gateway.networking.k8s.io/argocd                                             ["argocd.192-168-122-106.sslip.io"]     12m
+envoy-gateway-system   httproute.gateway.networking.k8s.io/http-to-https-redirect                                                                     12m
+jupyterhub             httproute.gateway.networking.k8s.io/data-science-pack-nebari-data-science-pack-route   ["hub.192-168-122-106.sslip.io"]        77s
+keycloak               httproute.gateway.networking.k8s.io/keycloak                                           ["keycloak.192-168-122-106.sslip.io"]   12m
+nebari-system          httproute.gateway.networking.k8s.io/nebari-landing-route                               ["192-168-122-106.sslip.io"]            12m

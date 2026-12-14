@@ -1,0 +1,22 @@
+NAMESPACE              NAME                                  TYPE           CLUSTER-IP      EXTERNAL-IP      PORT(S)                                            AGE
+cert-manager           service/cert-manager                  ClusterIP      10.43.147.19    <none>           9402/TCP                                           4m59s
+cert-manager           service/cert-manager-cainjector       ClusterIP      10.43.4.65      <none>           9402/TCP                                           4m59s
+cert-manager           service/cert-manager-webhook          ClusterIP      10.43.93.107    <none>           443/TCP,9402/TCP                                   4m59s
+default                service/kubernetes                    ClusterIP      10.43.0.1       <none>           443/TCP                                            5m34s
+envoy-gateway-system   service/envoy-gateway                 ClusterIP      10.43.171.78    <none>           18000/TCP,18001/TCP,18002/TCP,19001/TCP,9443/TCP   4m7s
+envoy-gateway-system   service/envoy-gateway-main-34ff05ac   LoadBalancer   10.43.181.251   192.168.122.71   80:30375/TCP,443:31111/TCP                         4m1s
+jupyterhub             service/hub                           ClusterIP      10.43.121.125   <none>           8081/TCP                                           40s
+jupyterhub             service/proxy-api                     ClusterIP      10.43.236.76    <none>           8001/TCP                                           40s
+jupyterhub             service/proxy-public                  ClusterIP      10.43.11.126    <none>           80/TCP                                             40s
+keycloak               service/keycloak                      ClusterIP      10.43.140.55    <none>           8080/TCP                                           3m48s
+keycloak               service/postgres                      ClusterIP      10.43.203.7     <none>           5432/TCP                                           3m48s
+kube-system            service/kube-dns                      ClusterIP      10.43.0.10      <none>           53/UDP,53/TCP,9153/TCP                             5m29s
+kube-system            service/metrics-server                ClusterIP      10.43.214.25    <none>           443/TCP                                            5m28s
+
+NAMESPACE   NAME                                     CLASS   ADDRESS          PROGRAMMED   AGE
+gateway     gateway.gateway.networking.k8s.io/main   eg      192.168.122.71   True         4m2s
+
+NAMESPACE    NAME                                                 HOSTNAMES                              AGE
+gateway      httproute.gateway.networking.k8s.io/https-redirect                                          4m2s
+jupyterhub   httproute.gateway.networking.k8s.io/hub              ["hub.192-168-122-71.sslip.io"]        6s
+keycloak     httproute.gateway.networking.k8s.io/keycloak         ["keycloak.192-168-122-71.sslip.io"]   3m48s

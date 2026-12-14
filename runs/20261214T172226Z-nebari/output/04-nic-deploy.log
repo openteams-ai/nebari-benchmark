@@ -1,0 +1,5 @@
+{"time":"2026-12-14T17:23:34.202922552Z","level":"INFO","msg":"Starting deployment"}
+{"time":"2026-12-14T17:23:34.203766871Z","level":"INFO","msg":"Configuration parsed successfully","resource":"config","action":"validated","provider":"existing","project_name":"bench"}
+{"time":"2026-12-14T17:23:34.203787769Z","level":"INFO","msg":"Provider selected","provider":"existing"}
+{"time":"2026-12-14T17:23:34.204058224Z","level":"ERROR","msg":"Incompatible repository and cluster providers","error":"a local repository is not supported by cluster provider \"existing\"; use a remote repository provider"}
+{"time":"2026-12-14T17:23:34.204168069Z","level":"ERROR","msg":"Command execution failed","error":"a local repository is not supported by cluster provider \"existing\"; use a remote repository provider"}

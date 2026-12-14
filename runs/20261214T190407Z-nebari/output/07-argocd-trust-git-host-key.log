@@ -1,0 +1,6 @@
+configmap/argocd-ssh-known-hosts-cm patched
+deployment.apps/argocd-repo-server restarted
+Waiting for deployment "argocd-repo-server" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "argocd-repo-server" rollout to finish: 1 old replicas are pending termination...
+deployment "argocd-repo-server" successfully rolled out
+application.argoproj.io/nebari-root annotated

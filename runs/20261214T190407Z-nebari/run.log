@@ -1,0 +1,51 @@
+ssh: connect to host 192.168.122.106 port 22: Connection refused
+ssh: connect to host 192.168.122.106 port 22: Connection refused
+== baseline (not counted) on bench-nebari-190407 192.168.122.106
+== arm: nebari
+[01] command  install-nic                                   3.2s ok
+[02] command  create-deploy-key                             0.3s ok
+[03] ui       create-gitops-repo                            1.2s ok
+[04] command  trust-git-host-key                            0.7s ok
+[05] edit     write-nebari-config                           0.3s ok
+[06] command  nic-deploy                                  345.1s ok
+[07] command  argocd-trust-git-host-key                    18.5s ok
+[08] wait     wait-foundational                           568.5s ok
+[09] ui       create-group-and-users                       21.9s ok
+[10] command  clone-gitops-repo                             2.0s ok
+[11] edit     write-pack-application                        0.3s ok
+[12] command  commit-pack                                   0.8s ok
+[13] wait     wait-hub                                    390.0s ok
+[14] verify   acceptance-env                                1.8s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 302
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_anon_redirected_to_idp": {
+    "pass": true,
+    "final_url": "https://keycloak.192-168-122-106.sslip.io/realms/nebari/protocol/openid-connect/auth?response_type=code&redirect_uri=https%3A%2F%2Fhub.192-168-122-106.sslip.io%2Fhub%2Foauth_callback&client_id=jupyterhub-data-science-pack-nebari-data-science-pack&code_challenge=BdSxbBvQ_l7yFxjr1Xvxh9ibt-cdwBnnoaC3qZO9hxI&code_challenge_method=S256&state=eyJzdGF0ZV9pZCI6ICIzMWE0YzBkN2IxYTM0NTIyYmRjNzlkZmQ5ZjAwZDgzNSJ9&scope=openid+profile+email+groups"
+  },
+  "E5_alice_allowed": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.192-168-122-106.sslip.io/hub/home",
+    "denied": false,
+    "on_idp": false,
+    "pass": true
+  },
+  "E6_bob_denied": {
+    "ok": true,
+    "status": 403,
+    "final_url": "https://hub.192-168-122-106.sslip.io/hub/oauth_callback?state=eyJzdGF0ZV9pZCI6ICI1MWZhZDRjYzE0YTM0NmMwOGZkYTEwZGRkMGM0ZDI5OCJ9&session_state=2GLpcla5U4MdxQA8y3xbKb2d&iss=https%3A%2F%2Fkeycloak.192-168-122-106.sslip.io%2Frealms%2Fnebari&code=a0cf8d43-3390-dbf3-928d-b085de7ecf1b.2GLpcla5U4MdxQA8y3xbKb2d.9902947d-e60a-4292-92bc-102df0fdca32",
+    "denied": true,
+    "on_idp": false,
+    "pass": true
+  },
+  "pass": true
+}
+run 20261214T190407Z-nebari: pass -> /home/geraci/nebari-benchmark/runs/20261214T190407Z-nebari

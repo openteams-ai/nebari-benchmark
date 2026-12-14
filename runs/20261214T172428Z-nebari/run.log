@@ -1,0 +1,13 @@
+ssh: connect to host 192.168.122.14 port 22: Connection refused
+ssh: connect to host 192.168.122.14 port 22: Connection refused
+== baseline (not counted) on bench-nebari-172428 192.168.122.14
+== arm: nebari
+[01] command  install-nic                                   3.1s ok
+[02] command  create-deploy-key                             0.5s ok
+[03] ui       create-gitops-repo                            1.7s ok
+[04] edit     write-nebari-config                           0.5s ok
+[05] command  nic-deploy                                  347.3s ok
+[06] wait     wait-foundational                          1800.0s FAILED rc=124
+see /home/geraci/nebari-benchmark/runs/20261214T172428Z-nebari/output/06-wait-foundational.log
+kept VM bench-nebari-172428 (192.168.122.14); destroy with: infra/vm.sh destroy bench-nebari-172428
+run 20261214T172428Z-nebari: fail -> /home/geraci/nebari-benchmark/runs/20261214T172428Z-nebari

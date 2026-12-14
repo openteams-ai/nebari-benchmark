@@ -1,0 +1,5 @@
+statefulset.apps/postgres created
+service/postgres created
+deployment.apps/keycloak created
+service/keycloak created
+httproute.gateway.networking.k8s.io/keycloak created

@@ -1,0 +1,35 @@
+{
+  "run_id": "20261214T172428Z-nebari",
+  "arm": "nebari",
+  "vm": "bench-nebari-172428",
+  "vm_ip": "192.168.122.14",
+  "domain": "192-168-122-14.sslip.io",
+  "note": "dev attempt 2: SSH GitOps remote",
+  "host": "grace",
+  "host_cpu": "Intel(R) Xeon(R) CPU E5-2680 v2 @ 2.80GHz",
+  "host_cpus": 40,
+  "image": {
+    "IMAGE_SERIAL": "20261213",
+    "IMAGE_URL": "https://cloud-images.ubuntu.com/releases/24.04/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img",
+    "IMAGE_SHA256": "ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2"
+  },
+  "versions": {
+    "UBUNTU_RELEASE": "24.04",
+    "UBUNTU_ARCH": "amd64",
+    "K3S_VERSION": "v1.35.11+k3s1",
+    "VM_VCPUS": "8",
+    "VM_MEMORY_MIB": "16384",
+    "VM_DISK_GB": "60",
+    "NIC_VERSION": "0.19.0",
+    "NEBARI_OPERATOR_VERSION": "v0.2.0",
+    "DATA_SCIENCE_PACK_VERSION": "0.1.7",
+    "HELM_VERSION": "v3.19.0",
+    "CERT_MANAGER_VERSION": "v1.19.1",
+    "ENVOY_GATEWAY_VERSION": "v1.6.0",
+    "KEYCLOAK_IMAGE": "quay.io/keycloak/keycloak:26.4.2",
+    "Z2JH_CHART_VERSION": "4.3.1"
+  },
+  "repo_commit": "a44467d207810bf2fc28127d2c63f265ad062b5c",
+  "repo_dirty": true,
+  "result": "fail"
+}

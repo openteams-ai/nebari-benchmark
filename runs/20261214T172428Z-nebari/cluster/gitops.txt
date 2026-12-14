@@ -1,0 +1,2 @@
+NAMESPACE   NAME          SYNC STATUS   HEALTH STATUS
+argocd      nebari-root   Unknown       Healthy

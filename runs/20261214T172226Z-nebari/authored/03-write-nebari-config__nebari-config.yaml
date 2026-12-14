@@ -1,0 +1,13 @@
+project_name: bench
+domain: 192-168-122-33.sslip.io
+certificate:
+  type: selfsigned
+cluster:
+  existing:
+    kubeconfig: /home/bench/.kube/config
+    context: default
+    storage_class: local-path
+repository:
+  local:
+    path: /srv/gitops/bench
+    branch: main
