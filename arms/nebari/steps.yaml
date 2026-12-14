@@ -199,9 +199,8 @@ steps:
   - id: acceptance-env
     kind: verify
     desc: Export the cluster CA and write the acceptance inputs (harness glue, not counted)
-    # VERIFY: CA secret name/namespace under NIC 0.19
     run: |
-      kubectl -n cert-manager get secret nebari-ca-secret -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
+      kubectl -n cert-manager get secret nebari-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
       cat > ~/acceptance.env <<EOF
       APP_URL=https://hub.${DOMAIN}/hub/
       CA_FILE=/home/bench/ca.crt
