@@ -1,6 +1,6 @@
 # Findings so far (2026-12-14, N>=3 passing runs per arm, three arms)
 
-Host: grace (2x Xeon E5-2680 v2, 40 threads, 108 GiB), shared with CI runners.
+Host: a shared lab server (2x Xeon E5-2680 v2, 40 threads, 108 GiB), shared with CI runners.
 VM: 8 vCPU / 16 GiB, Ubuntu 24.04 (serial 20261213), k3s v1.35.11+k3s1 baseline.
 Passing runs: nebari 20261214T190407Z, T221410Z, T223149Z; by hand T191153Z, T221415Z, T223154Z. Runs 2-3 ran both arms concurrently on the host.
 

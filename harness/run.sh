@@ -41,7 +41,7 @@ meta["result"] = result
 PY
   if ((keep)); then echo "kept VM $vm (${ip:-no ip}); destroy with: infra/vm.sh destroy $vm"
   else "$root/infra/vm.sh" destroy "$vm"; fi
-  echo "run $run_id: $result -> $out"
+  echo "run $run_id: $result -> runs/$run_id"
 }
 trap cleanup EXIT
 
@@ -60,7 +60,7 @@ versions = dict(l.split("=", 1) for l in open("$root/infra/versions.env").read()
 git = lambda *a: subprocess.run(["git", "-C", "$root", *a], capture_output=True, text=True).stdout.strip()
 json.dump({
   "run_id": "$run_id", "arm": "$arm", "vm": "$vm", "vm_ip": "$ip", "domain": "$domain",
-  "note": """$note""", "host": platform.node(), "host_cpu": open("/proc/cpuinfo").read().split("model name")[1].split(":")[1].split("\n")[0].strip(),
+  "note": """$note""", "host": os.environ.get("BENCH_HOST_LABEL", "bench-host"), "host_cpu": open("/proc/cpuinfo").read().split("model name")[1].split(":")[1].split("\n")[0].strip(),
   "host_cpus": os.cpu_count(), "image": lock, "versions": versions,
   "repo_commit": git("rev-parse", "HEAD"), "repo_dirty": bool(git("status", "--porcelain")),
 }, open(sys.argv[1], "w"), indent=2)

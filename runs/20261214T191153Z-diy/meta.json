@@ -5,7 +5,7 @@
   "vm_ip": "192.168.122.71",
   "domain": "192-168-122-71.sslip.io",
   "note": "attempt 1 clean: first measured by-hand run",
-  "host": "grace",
+  "host": "bench-host",
   "host_cpu": "Intel(R) Xeon(R) CPU E5-2680 v2 @ 2.80GHz",
   "host_cpus": 40,
   "image": {
