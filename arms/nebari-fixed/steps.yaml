@@ -1,0 +1,203 @@
+# Nebari arm: NIC on an existing k3s cluster + the data-science-pack (JupyterHub),
+# restricted to group team-a.
+# EXPERIMENT: NIC v0.19.0 plus the Argo CD host-key fix (nebari-infrastructure-core#827, cherry-picked);
+# the manual host-key step is removed. Compare with the nebari arm (v0.19.0 release).
+arm: nebari-fixed
+components:
+  - nebari-infrastructure-core (nic)
+  - nebari-data-science-pack
+
+steps:
+  - id: install-nic
+    kind: command
+    desc: Install a locally built NIC binary (served by the benchmark host) and verify its checksum
+    run: |
+      cd /tmp
+      curl -fsSL -o nic http://192.168.122.1:8099/nic-019-fixed-linux-amd64
+      echo "5610941aa9aa032c3c42719085fc1eb242f9309baa9f4ef148139d71a6a58821  nic" | sha256sum -c -
+      sudo install -m 0755 nic /usr/local/bin/nic
+      nic version
+
+  - id: create-deploy-key
+    kind: command
+    security: true
+    desc: Generate an SSH deploy key for the GitOps repository
+    run: |
+      ssh-keygen -q -t ed25519 -N '' -C nebari-gitops -f ~/.ssh/nebari-gitops
+
+  - id: create-gitops-repo
+    kind: ui
+    security: true
+    desc: Create an empty GitOps repository on the Git server and add the deploy key with write access
+    ui_equivalent: "GitLab: New project 'bench-gitops'; Settings > Repository > Deploy keys > add key, grant write"
+    run: |
+      sudo -u git git init -q --bare -b main /srv/git/bench.git
+      sudo tee -a /home/git/.ssh/authorized_keys < ~/.ssh/nebari-gitops.pub >/dev/null
+      sudo chown git:git /home/git/.ssh/authorized_keys; sudo chmod 600 /home/git/.ssh/authorized_keys
+      t=$(mktemp -d); git -C $t init -q -b main; git -C $t -c user.name=bench -c user.email=bench@example.test commit -q --allow-empty -m init
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git -C $t push -q ssh://git@${VM_IP}/srv/git/bench.git main
+
+  - id: trust-git-host-key
+    kind: command
+    security: true
+    desc: Record the Git server's SSH host key so NIC verifies it (no insecure skip)
+    run: |
+      ssh-keyscan -t ed25519,ecdsa,rsa ${VM_IP} 2>/dev/null >> ~/.ssh/known_hosts
+
+  - id: write-nebari-config
+    kind: edit
+    security: true
+    desc: Write the one Nebari config file
+    file: ~/nebari-config.yaml
+    content: |
+      project_name: bench
+      domain: ${DOMAIN}
+      certificate:
+        type: selfsigned
+      cluster:
+        existing:
+          kubeconfig: /home/bench/.kube/config
+          context: default
+          storage_class: local-path
+      repository:
+        existing:
+          url: ssh://git@${VM_IP}/srv/git/bench.git
+          branch: main
+          path: clusters/bench
+          auth:
+            ssh:
+              env: GIT_SSH_KEY
+
+  - id: nic-deploy
+    kind: command
+    security: true
+    desc: Deploy the platform (ArgoCD, Envoy Gateway, cert-manager, Keycloak, operator, landing page)
+    timeout: 2400
+    run: |
+      export GIT_SSH_KEY="$(cat ~/.ssh/nebari-gitops)"
+      nic deploy -f ~/nebari-config.yaml
+
+  - id: wait-foundational
+    kind: wait
+    desc: Wait until every foundational ArgoCD application is Healthy and its last sync succeeded
+    # Sync status is not used: Gateway API objects show permanent cosmetic drift
+    # (server-side defaults) after a successful sync.
+    timeout: 1800
+    run: |
+      for i in $(seq 1 180); do
+        bad=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[*]}{.status.health.status}/{.status.operationState.phase}{"\n"}{end}' | grep -vc '^Healthy/Succeeded$' || true)
+        [ "$bad" = 0 ] && exit 0; sleep 10
+      done
+      kubectl -n argocd get applications.argoproj.io; exit 1
+
+  - id: create-group-and-users
+    kind: ui
+    security: true
+    desc: Create group team-a and users alice (in team-a) and bob in the Keycloak admin console
+    ui_equivalent: "Keycloak admin console, realm nebari: Groups > Create 'team-a'; Users > Add alice (join team-a, set password); Users > Add bob (set password)"
+    run: |
+      pw=$(nic outputs -f ~/nebari-config.yaml --show-secrets --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["keycloak_admin_password"])')
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      kc config credentials --server http://localhost:8080 --realm master --user admin --password "$pw"
+      kc create groups -r nebari -s name=team-a
+      gid=$(kc get groups -r nebari -q search=team-a --fields id --format csv --noquotes | head -1)
+      for u in alice bob; do
+        kc create users -r nebari -s username=$u -s enabled=true -s email=$u@example.test -s emailVerified=true -s firstName=$u -s lastName=bench
+        kc set-password -r nebari --username $u --new-password "bench-$u-pw"
+      done
+      uid=$(kc get users -r nebari -q username=alice --fields id --format csv --noquotes | head -1)
+      kc update users/$uid/groups/$gid -r nebari -s realm=nebari -s userId=$uid -s groupId=$gid -n
+
+  - id: clone-gitops-repo
+    kind: command
+    desc: Clone the GitOps repository NIC populated
+    run: |
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git clone -q ssh://git@${VM_IP}/srv/git/bench.git ~/gitops
+
+  - id: write-pack-application
+    kind: edit
+    security: true
+    desc: Add the data-science-pack to the GitOps repo, hub restricted to group team-a
+    file: ~/gitops/clusters/bench/apps/data-science-pack.yaml
+    content: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: data-science-pack
+        namespace: argocd
+      spec:
+        project: nebari-apps
+        source:
+          repoURL: https://nebari-dev.github.io/helm-repository
+          chart: nebari-data-science-pack
+          targetRevision: ${DATA_SCIENCE_PACK_VERSION}
+          helm:
+            releaseName: data-science-pack
+            valuesObject:
+              keycloak:
+                hostname: keycloak.${DOMAIN}
+                # Hub-to-Keycloak token/userinfo calls go in-cluster; the hub's
+                # HTTP client does not use the merged CA bundle for the external name.
+                backchannelURL: http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080
+              sharedStorage:
+                enabled: false
+                nfsServer:
+                  enabled: false
+              rbac:
+                bootstrap:
+                  enabled: false
+              nebi:
+                image:
+                  tag: ""
+              jupyterhub:
+                hub:
+                  extraConfig:
+                    zz-team-a-only: |
+                      c.Authenticator.allow_all = False
+                      c.KeyCloakOAuthenticator.allowed_groups = {"/team-a"}
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: jupyterhub
+        syncPolicy:
+          automated:
+            prune: true
+            selfHeal: true
+          managedNamespaceMetadata:
+            labels:
+              nebari.dev/managed: "true"
+          syncOptions:
+            - CreateNamespace=true
+            - ServerSideApply=true
+
+  - id: commit-pack
+    kind: command
+    security: true
+    desc: Commit and push the pack to the GitOps repo (ArgoCD picks it up)
+    run: |
+      cd ~/gitops && git add clusters/bench/apps/data-science-pack.yaml
+      git -c user.name=bench -c user.email=bench@example.test commit -qm "Add data-science-pack for team-a"
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git push -q origin main
+
+  - id: wait-hub
+    kind: wait
+    desc: Wait for the pack to sync and the hub to answer
+    timeout: 1800
+    run: |
+      for i in $(seq 1 180); do
+        s=$(kubectl -n argocd get application data-science-pack -o jsonpath='{.status.health.status}/{.status.operationState.phase}' 2>/dev/null || true)
+        [ "$s" = Healthy/Succeeded ] && exit 0; sleep 10
+      done
+      kubectl -n argocd get application data-science-pack -o yaml | tail -40; exit 1
+
+  - id: acceptance-env
+    kind: verify
+    desc: Export the cluster CA and write the acceptance inputs (harness glue, not counted)
+    run: |
+      kubectl -n cert-manager get secret nebari-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
+      cat > ~/acceptance.env <<EOF
+      APP_URL=https://hub.${DOMAIN}/hub/
+      CA_FILE=/home/bench/ca.crt
+      IDP_HOST=keycloak.${DOMAIN}
+      ALICE_PASSWORD=bench-alice-pw
+      BOB_PASSWORD=bench-bob-pw
+      EOF
