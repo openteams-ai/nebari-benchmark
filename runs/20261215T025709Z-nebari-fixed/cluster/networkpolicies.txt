@@ -1,0 +1,6 @@
+NAMESPACE       NAME                                                 POD-SELECTOR                                                             AGE
+jupyterhub      hub                                                  app=jupyterhub,component=hub,release=data-science-pack                   104s
+jupyterhub      nebari-data-science-pack-singleuser-gateway-egress   app=jupyterhub,component=singleuser-server                               104s
+jupyterhub      proxy                                                app=jupyterhub,component=proxy,release=data-science-pack                 104s
+jupyterhub      singleuser                                           app=jupyterhub,component=singleuser-server,release=data-science-pack     104s
+nebari-system   nebari-landing-redis                                 app.kubernetes.io/instance=nebari-landing,app.kubernetes.io/name=redis   16m

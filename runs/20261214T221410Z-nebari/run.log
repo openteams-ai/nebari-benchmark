@@ -48,4 +48,4 @@ ssh: connect to host 192.168.122.83 port 22: Connection refused
   },
   "pass": true
 }
-run 20261214T221410Z-nebari: pass -> /home/geraci/nebari-benchmark/runs/20261214T221410Z-nebari
+run 20261214T221410Z-nebari: pass -> runs/20261214T221410Z-nebari

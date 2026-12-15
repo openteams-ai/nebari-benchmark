@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: data-science-pack
+  namespace: argocd
+spec:
+  project: nebari-apps
+  source:
+    repoURL: https://nebari-dev.github.io/helm-repository
+    chart: nebari-data-science-pack
+    targetRevision: 0.1.7
+    helm:
+      releaseName: data-science-pack
+      valuesObject:
+        keycloak:
+          hostname: keycloak.192-168-122-142.sslip.io
+          # Hub-to-Keycloak token/userinfo calls go in-cluster; the hub's
+          # HTTP client does not use the merged CA bundle for the external name.
+          backchannelURL: http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080
+        sharedStorage:
+          enabled: false
+          nfsServer:
+            enabled: false
+        rbac:
+          bootstrap:
+            enabled: false
+        nebi:
+          image:
+            tag: ""
+        jupyterhub:
+          hub:
+            extraConfig:
+              zz-team-a-only: |
+                c.Authenticator.allow_all = False
+                c.KeyCloakOAuthenticator.allowed_groups = {"/team-a"}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: jupyterhub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        nebari.dev/managed: "true"
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

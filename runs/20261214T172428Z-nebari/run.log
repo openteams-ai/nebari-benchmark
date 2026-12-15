@@ -8,6 +8,6 @@ ssh: connect to host 192.168.122.14 port 22: Connection refused
 [04] edit     write-nebari-config                           0.5s ok
 [05] command  nic-deploy                                  347.3s ok
 [06] wait     wait-foundational                          1800.0s FAILED rc=124
-see /home/geraci/nebari-benchmark/runs/20261214T172428Z-nebari/output/06-wait-foundational.log
+see runs/20261214T172428Z-nebari/output/06-wait-foundational.log
 kept VM bench-nebari-172428 (192.168.122.14); destroy with: infra/vm.sh destroy bench-nebari-172428
-run 20261214T172428Z-nebari: fail -> /home/geraci/nebari-benchmark/runs/20261214T172428Z-nebari
+run 20261214T172428Z-nebari: fail -> runs/20261214T172428Z-nebari
