@@ -1,0 +1,2 @@
+NAME                       STATUS   ROLES           AGE   VERSION         INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
+bench-nebari-main-014235   Ready    control-plane   24m   v1.35.11+k3s1   192.168.122.18   <none>        Ubuntu 24.04.5 LTS   6.8.0-155-generic   containerd://2.2.10-k3s1

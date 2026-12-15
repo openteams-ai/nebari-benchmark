@@ -10,8 +10,14 @@ host key for its own Git client but never gives that key to Argo CD. Argo CD
 refuses to read the repository, nothing deploys, and `nic deploy` waits
 5 minutes for a gateway load balancer that cannot appear, then exits 0.
 
-Reproduced in all 5 benchmark runs that got this far. It costs about
-5 minutes per deploy and 2 manual security steps.
+Reproduced in every affected benchmark run, on v0.19.0 and on main
+(1a3dcf0). It costs 2 manual security steps, and the platform does not start
+deploying until they are done.
+
+**Fix proposed upstream:** [nebari-infrastructure-core#827](https://github.com/nebari-dev/nebari-infrastructure-core/pull/827)
+(draft). Measured with it: total 16.6 min against 23.8 min without it, no
+manual step (one run each, `runs/20261215T014240Z-nebari-main-fixed` and
+`runs/20261215T014235Z-nebari-main`).
 
 ## Who is affected
 
@@ -110,8 +116,25 @@ Or use HTTPS with a token.
 - [#531](https://github.com/nebari-dev/nebari-infrastructure-core/issues/531)
   (open) false key-mismatch in NIC's own client.
 
+## Measured with the fix
+
+Both binaries built from main `1a3dcf0`; runs side by side on one host.
+
+| | main | main + fix |
+|---|---|---|
+| Argo CD reads the repository after `nic deploy` | no, manual fix needed | yes |
+| `nic deploy` (s) | 351 | 350 |
+| Manual host-key step (s) | 18 | not needed |
+| Foundational apps healthy after `nic deploy` (s) | 527 | 218 |
+| data-science-pack healthy after commit (s) | 503 | 400 |
+| Total (min) | 23.8 | 16.6 |
+
+The fix does not shorten `nic deploy` itself: NIC still waits up to 5 minutes
+for the load balancer, because the platform takes longer than that to bring
+the gateway up. The time saved comes from Argo CD syncing during that wait
+instead of after it. Fixes 3 and 4 above would address the wait itself.
+
 ## Not yet verified
 
-- Time saved with fix 1 (estimated: Nebari rollout from about 18.7 to about
-  13 minutes).
+- More than one run with the fix.
 - HTTPS to a Git server with a private CA probably fails the same way.

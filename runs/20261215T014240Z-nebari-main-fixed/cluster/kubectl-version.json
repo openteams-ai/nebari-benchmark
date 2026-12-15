@@ -1,0 +1,29 @@
+{
+  "clientVersion": {
+    "major": "1",
+    "minor": "35",
+    "gitVersion": "v1.35.11+k3s1",
+    "gitCommit": "131e6d9a0cfebfa9824f44878737e02890b9f5de",
+    "gitTreeState": "clean",
+    "buildDate": "2026-12-02T20:20:32Z",
+    "goVersion": "go1.26.11",
+    "compiler": "gc",
+    "platform": "linux/amd64"
+  },
+  "kustomizeVersion": "v5.7.1",
+  "serverVersion": {
+    "major": "1",
+    "minor": "35",
+    "emulationMajor": "1",
+    "emulationMinor": "35",
+    "minCompatibilityMajor": "1",
+    "minCompatibilityMinor": "34",
+    "gitVersion": "v1.35.11+k3s1",
+    "gitCommit": "131e6d9a0cfebfa9824f44878737e02890b9f5de",
+    "gitTreeState": "clean",
+    "buildDate": "2026-12-02T20:20:32Z",
+    "goVersion": "go1.26.11",
+    "compiler": "gc",
+    "platform": "linux/amd64"
+  }
+}

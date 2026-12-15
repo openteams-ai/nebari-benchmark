@@ -46,7 +46,7 @@ Caveats and the full story: [`results/findings.md`](results/findings.md).
   configuration in Git; the by-hand arms are written lean, so they flatter
   the by-hand side.
 - **Rollout time is unattended machine time, not engineer time, and Nebari is
-  slower on it.** About 5 minutes of the gap is a NIC bug (below). The rest is
+  slower on it.** Part of the gap is a NIC bug (below); with the proposed fix, one run on NIC main dropped from 23.8 to 16.6 minutes. The rest is
   Nebari installing and ordering more than the by-hand arms.
 - **Engineer hands-on time is not measured yet.** That needs a timed run by a
   person per arm.
@@ -61,7 +61,7 @@ workarounds are counted against Nebari.
 
 | # | Problem | Where |
 |---|---|---|
-| 1 | **Argo CD cannot read a self-hosted SSH GitOps repo**: NIC verifies the Git server's host key itself but never gives it to Argo CD, so nothing deploys, and `nic deploy` stalls 5 minutes and reports success. [Write-up](docs/nic-argocd-ssh-host-key.md) | NIC `pkg/argocd/secrets.go` |
+| 1 | **Argo CD cannot read a self-hosted SSH GitOps repo**: NIC verifies the Git server's host key itself but never gives it to Argo CD, so nothing deploys until a manual fix. [Write-up](docs/nic-argocd-ssh-host-key.md); fix proposed in [NIC #827](https://github.com/nebari-dev/nebari-infrastructure-core/pull/827), measured 16.6 vs 23.8 min | NIC `pkg/argocd/secrets.go` |
 | 2 | The `existing` cluster provider requires a remote Git repository (no local repo) | NIC |
 | 3 | The pack's namespace needs the `nebari.dev/managed=true` label, or the operator skips the app and the hub crash-loops | data-science-pack / nebari-operator |
 | 4 | With a self-signed CA, the hub's OAuth token call to Keycloak fails TLS; needs the in-cluster `keycloak.backchannelURL` | data-science-pack |
@@ -99,7 +99,7 @@ host in `meta.json`.
 
 - Timed human run per arm, for engineer hands-on time.
 - Review of the by-hand runbooks by an engineer outside the Nebari team.
-- Re-measure Nebari with the host-key bug fixed.
+- More runs with the host-key fix (`arms/nebari-main`, `arms/nebari-main-fixed`: experiments that install a locally built NIC; not part of the headline table).
 
 ## Layout
 

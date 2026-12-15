@@ -1,0 +1,30 @@
+NAMESPACE                NAME                                                              READY   STATUS      RESTARTS      AGE     IP           NODE                             NOMINATED NODE   READINESS GATES
+argocd                   argocd-application-controller-0                                   1/1     Running     0             16m     10.42.0.11   bench-nebari-main-fixed-014240   <none>           <none>
+argocd                   argocd-applicationset-controller-649777667-296nt                  1/1     Running     0             16m     10.42.0.8    bench-nebari-main-fixed-014240   <none>           <none>
+argocd                   argocd-notifications-controller-84c5df4856-m62rk                  1/1     Running     0             16m     10.42.0.6    bench-nebari-main-fixed-014240   <none>           <none>
+argocd                   argocd-redis-7847f5797c-bvnj9                                     1/1     Running     0             16m     10.42.0.7    bench-nebari-main-fixed-014240   <none>           <none>
+argocd                   argocd-repo-server-6b7d45555c-qhdk2                               1/1     Running     1 (13m ago)   16m     10.42.0.10   bench-nebari-main-fixed-014240   <none>           <none>
+argocd                   argocd-server-6cfbc88994-9dqsr                                    1/1     Running     0             16m     10.42.0.9    bench-nebari-main-fixed-014240   <none>           <none>
+cert-manager             cert-manager-658c869978-77mc9                                     1/1     Running     5 (12m ago)   14m     10.42.0.16   bench-nebari-main-fixed-014240   <none>           <none>
+cert-manager             cert-manager-cainjector-8689c775b9-rr949                          1/1     Running     0             14m     10.42.0.14   bench-nebari-main-fixed-014240   <none>           <none>
+cert-manager             cert-manager-webhook-7956dd6686-vtnq9                             1/1     Running     0             14m     10.42.0.15   bench-nebari-main-fixed-014240   <none>           <none>
+cert-manager             trust-manager-68d68498f-6xq8k                                     1/1     Running     0             14m     10.42.0.31   bench-nebari-main-fixed-014240   <none>           <none>
+cnpg-system              cloudnative-pg-6974f56457-wc4kt                                   1/1     Running     0             14m     10.42.0.17   bench-nebari-main-fixed-014240   <none>           <none>
+envoy-gateway-system     envoy-envoy-gateway-system-nebari-gateway-be66687c-5bdb4d9kzpb7   2/2     Running     0             9m59s   10.42.0.34   bench-nebari-main-fixed-014240   <none>           <none>
+envoy-gateway-system     envoy-gateway-7c8cb59878-qpl2h                                    1/1     Running     0             11m     10.42.0.28   bench-nebari-main-fixed-014240   <none>           <none>
+jupyterhub               continuous-image-puller-v24jf                                     1/1     Running     0             84s     10.42.0.39   bench-nebari-main-fixed-014240   <none>           <none>
+jupyterhub               hub-74f746664-942k7                                               1/1     Running     0             84s     10.42.0.42   bench-nebari-main-fixed-014240   <none>           <none>
+jupyterhub               proxy-66bd66868d-pk67c                                            1/1     Running     0             84s     10.42.0.41   bench-nebari-main-fixed-014240   <none>           <none>
+keycloak                 keycloak-db-1                                                     1/1     Running     0             11m     10.42.0.29   bench-nebari-main-fixed-014240   <none>           <none>
+keycloak                 keycloak-keycloakx-0                                              1/1     Running     0             10m     10.42.0.35   bench-nebari-main-fixed-014240   <none>           <none>
+kube-system              coredns-5cb5d68b4b-7hxd4                                          1/1     Running     0             16m     10.42.0.4    bench-nebari-main-fixed-014240   <none>           <none>
+kube-system              local-path-provisioner-68868f474b-gplbr                           1/1     Running     0             16m     10.42.0.3    bench-nebari-main-fixed-014240   <none>           <none>
+kube-system              metrics-server-64559d4cb6-m6j5k                                   1/1     Running     0             16m     10.42.0.2    bench-nebari-main-fixed-014240   <none>           <none>
+kube-system              svclb-envoy-envoy-gateway-system-nebari-gateway-be6668-f67v8tjc   2/2     Running     0             10m     10.42.0.32   bench-nebari-main-fixed-014240   <none>           <none>
+monitoring               opentelemetry-collector-agent-874sj                               1/1     Running     0             14m     10.42.0.12   bench-nebari-main-fixed-014240   <none>           <none>
+nebari-operator-system   nebari-operator-controller-manager-69b46dcf9c-522x9               1/1     Running     0             14m     10.42.0.13   bench-nebari-main-fixed-014240   <none>           <none>
+nebari-system            nebari-landing-frontend-b974bf7fd-zvcqc                           1/1     Running     0             11m     10.42.0.25   bench-nebari-main-fixed-014240   <none>           <none>
+nebari-system            nebari-landing-health-prober-7ffd675c45-2d5wn                     1/1     Running     0             11m     10.42.0.23   bench-nebari-main-fixed-014240   <none>           <none>
+nebari-system            nebari-landing-redis-init-r68wt                                   0/1     Completed   0             11m     10.42.0.21   bench-nebari-main-fixed-014240   <none>           <none>
+nebari-system            nebari-landing-redis-master-0                                     1/1     Running     0             11m     10.42.0.27   bench-nebari-main-fixed-014240   <none>           <none>
+nebari-system            nebari-landing-webapi-5cc79bf947-sh48z                            1/1     Running     0             11m     10.42.0.24   bench-nebari-main-fixed-014240   <none>           <none>

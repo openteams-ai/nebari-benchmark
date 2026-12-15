@@ -1,0 +1,30 @@
+NAMESPACE                NAME                                                              READY   STATUS      RESTARTS      AGE   IP           NODE                       NOMINATED NODE   READINESS GATES
+argocd                   argocd-application-controller-0                                   1/1     Running     0             23m   10.42.0.11   bench-nebari-main-014235   <none>           <none>
+argocd                   argocd-applicationset-controller-649777667-zv4c6                  1/1     Running     0             23m   10.42.0.8    bench-nebari-main-014235   <none>           <none>
+argocd                   argocd-notifications-controller-84c5df4856-snd58                  1/1     Running     0             23m   10.42.0.7    bench-nebari-main-014235   <none>           <none>
+argocd                   argocd-redis-7847f5797c-c5mzw                                     1/1     Running     0             23m   10.42.0.6    bench-nebari-main-014235   <none>           <none>
+argocd                   argocd-repo-server-5886ffd8b8-9nj2s                               1/1     Running     0             17m   10.42.0.12   bench-nebari-main-014235   <none>           <none>
+argocd                   argocd-server-85b947f5c8-mm7kc                                    1/1     Running     0             23m   10.42.0.10   bench-nebari-main-014235   <none>           <none>
+cert-manager             cert-manager-658c869978-77wtr                                     1/1     Running     4 (15m ago)   16m   10.42.0.16   bench-nebari-main-014235   <none>           <none>
+cert-manager             cert-manager-cainjector-8689c775b9-4jj9k                          1/1     Running     0             16m   10.42.0.17   bench-nebari-main-014235   <none>           <none>
+cert-manager             cert-manager-webhook-7956dd6686-d7lrc                             1/1     Running     0             16m   10.42.0.15   bench-nebari-main-014235   <none>           <none>
+cert-manager             trust-manager-68d68498f-zphf6                                     1/1     Running     0             16m   10.42.0.34   bench-nebari-main-014235   <none>           <none>
+cnpg-system              cloudnative-pg-6974f56457-5fpt9                                   1/1     Running     0             16m   10.42.0.18   bench-nebari-main-014235   <none>           <none>
+envoy-gateway-system     envoy-envoy-gateway-system-nebari-gateway-be66687c-5bdb4d9dxwpz   2/2     Running     0             14m   10.42.0.32   bench-nebari-main-014235   <none>           <none>
+envoy-gateway-system     envoy-gateway-7c8cb59878-qmtsj                                    1/1     Running     0             15m   10.42.0.29   bench-nebari-main-014235   <none>           <none>
+jupyterhub               continuous-image-puller-k49jw                                     1/1     Running     0             90s   10.42.0.39   bench-nebari-main-014235   <none>           <none>
+jupyterhub               hub-7d54d865b8-sfgrs                                              1/1     Running     0             90s   10.42.0.42   bench-nebari-main-014235   <none>           <none>
+jupyterhub               proxy-c454655c8-g9rv8                                             1/1     Running     0             90s   10.42.0.40   bench-nebari-main-014235   <none>           <none>
+keycloak                 keycloak-db-1                                                     1/1     Running     0             15m   10.42.0.28   bench-nebari-main-014235   <none>           <none>
+keycloak                 keycloak-keycloakx-0                                              1/1     Running     0             15m   10.42.0.35   bench-nebari-main-014235   <none>           <none>
+kube-system              coredns-5cb5d68b4b-qtc9v                                          1/1     Running     0             24m   10.42.0.3    bench-nebari-main-014235   <none>           <none>
+kube-system              local-path-provisioner-68868f474b-jv8gn                           1/1     Running     0             24m   10.42.0.2    bench-nebari-main-014235   <none>           <none>
+kube-system              metrics-server-64559d4cb6-lpglb                                   1/1     Running     0             24m   10.42.0.4    bench-nebari-main-014235   <none>           <none>
+kube-system              svclb-envoy-envoy-gateway-system-nebari-gateway-be6668-f456hqmv   2/2     Running     0             14m   10.42.0.30   bench-nebari-main-014235   <none>           <none>
+monitoring               opentelemetry-collector-agent-l4nvn                               1/1     Running     0             16m   10.42.0.14   bench-nebari-main-014235   <none>           <none>
+nebari-operator-system   nebari-operator-controller-manager-6dc6c5df54-r4jz7               1/1     Running     0             16m   10.42.0.13   bench-nebari-main-014235   <none>           <none>
+nebari-system            nebari-landing-frontend-b974bf7fd-5l5jj                           1/1     Running     0             15m   10.42.0.25   bench-nebari-main-014235   <none>           <none>
+nebari-system            nebari-landing-health-prober-7ffd675c45-qpzzj                     1/1     Running     0             15m   10.42.0.23   bench-nebari-main-014235   <none>           <none>
+nebari-system            nebari-landing-redis-init-lcwps                                   0/1     Completed   0             16m   10.42.0.20   bench-nebari-main-014235   <none>           <none>
+nebari-system            nebari-landing-redis-master-0                                     1/1     Running     0             15m   10.42.0.27   bench-nebari-main-014235   <none>           <none>
+nebari-system            nebari-landing-webapi-5646489cc6-5ckn4                            1/1     Running     0             15m   10.42.0.24   bench-nebari-main-014235   <none>           <none>

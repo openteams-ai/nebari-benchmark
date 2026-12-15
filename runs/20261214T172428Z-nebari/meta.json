@@ -5,7 +5,7 @@
   "vm_ip": "192.168.122.14",
   "domain": "192-168-122-14.sslip.io",
   "note": "dev attempt 2: SSH GitOps remote",
-  "host": "bench-host",
+  "host": "grace",
   "host_cpu": "Intel(R) Xeon(R) CPU E5-2680 v2 @ 2.80GHz",
   "host_cpus": 40,
   "image": {

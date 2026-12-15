@@ -1,0 +1,50 @@
+ssh: connect to host 192.168.122.75 port 22: Connection refused
+== baseline (not counted) on bench-nebari-main-fixed-014240 192.168.122.75
+== arm: nebari-main-fixed
+[01] command  install-nic                                   2.0s ok
+[02] command  create-deploy-key                             0.5s ok
+[03] ui       create-gitops-repo                            1.4s ok
+[04] command  trust-git-host-key                            0.9s ok
+[05] edit     write-nebari-config                           0.3s ok
+[06] command  nic-deploy                                  350.2s ok
+[07] wait     wait-foundational                           218.1s ok
+[08] ui       create-group-and-users                       21.1s ok
+[09] command  clone-gitops-repo                             1.7s ok
+[10] edit     write-pack-application                        0.4s ok
+[11] command  commit-pack                                   0.9s ok
+[12] wait     wait-hub                                    400.1s ok
+[13] verify   acceptance-env                                1.0s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 302
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_anon_redirected_to_idp": {
+    "pass": true,
+    "final_url": "https://keycloak.192-168-122-75.sslip.io/realms/nebari/protocol/openid-connect/auth?response_type=code&redirect_uri=https%3A%2F%2Fhub.192-168-122-75.sslip.io%2Fhub%2Foauth_callback&client_id=jupyterhub-data-science-pack-nebari-data-science-pack&code_challenge=myASihVNiLYLdhVEe5_dYECQd9LA5WNQoi_-o1Ch4yw&code_challenge_method=S256&state=eyJzdGF0ZV9pZCI6ICJlYzhjNWRlMDc1MDc0NzljOGJiZjkwZDJmMzc1MGYwYiJ9&scope=openid+profile+email+groups"
+  },
+  "E5_alice_allowed": {
+    "ok": true,
+    "status": 200,
+    "final_url": "https://hub.192-168-122-75.sslip.io/hub/home",
+    "denied": false,
+    "on_idp": false,
+    "pass": true
+  },
+  "E6_bob_denied": {
+    "ok": true,
+    "status": 403,
+    "final_url": "https://hub.192-168-122-75.sslip.io/hub/oauth_callback?state=eyJzdGF0ZV9pZCI6ICJhMGNmNGNjYzQxNWQ0ODBmYjk2OGM1MmJmNGExZDZhOCJ9&session_state=hUREuUI9zG1exIhpHgyZGnC2&iss=https%3A%2F%2Fkeycloak.192-168-122-75.sslip.io%2Frealms%2Fnebari&code=0d55c5e8-d698-d35f-a045-69cdac1b8dd1.hUREuUI9zG1exIhpHgyZGnC2.688bc31a-5b92-4d01-8978-7c3bdea931c8",
+    "denied": true,
+    "on_idp": false,
+    "pass": true
+  },
+  "pass": true
+}
+kept VM bench-nebari-main-fixed-014240 (192.168.122.75); destroy with: infra/vm.sh destroy bench-nebari-main-fixed-014240
+run 20261215T014240Z-nebari-main-fixed: pass -> runs/20261215T014240Z-nebari-main-fixed

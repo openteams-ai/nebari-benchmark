@@ -17,4 +17,4 @@ ssh: connect to host 192.168.122.78 port 22: Connection refused
 [13] edit     write-root-app                                0.3s ok
 [14] command  commit-and-bootstrap                          0.6s ok
 kept VM bench-diy-full-230401 (192.168.122.78); destroy with: infra/vm.sh destroy bench-diy-full-230401
-run 20261214T230401Z-diy-full: fail -> runs/20261214T230401Z-diy-full
+run 20261214T230401Z-diy-full: fail -> /home/geraci/nebari-benchmark/runs/20261214T230401Z-diy-full
