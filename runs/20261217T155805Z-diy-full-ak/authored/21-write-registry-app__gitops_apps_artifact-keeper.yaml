@@ -1,0 +1,62 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: artifact-keeper
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://artifact-keeper.github.io/artifact-keeper-iac
+    chart: artifact-keeper
+    targetRevision: 1.9.55
+    helm:
+      releaseName: artifact-keeper
+      valuesObject:
+        global:
+          storageClass: local-path
+        secrets:
+          existingSecret: artifact-keeper-secrets
+        ingress:
+          enabled: false
+        networkPolicy:
+          enabled: false
+        httpRoute:
+          enabled: true
+          parentRefs:
+            - {name: main, namespace: gateway, sectionName: https}
+          hostnames: ["artifacts.192-168-122-141.sslip.io"]
+        # Registry core only, the same set as the Nebari arm.
+        opensearch:
+          enabled: false
+        trivy:
+          enabled: false
+        scannerAdapter:
+          enabled: false
+        dependencyTrack:
+          enabled: false
+        backend:
+          scanWorkspace:
+            enabled: false
+          env:
+            OIDC_NAME: Keycloak
+            OIDC_ISSUER: https://keycloak.192-168-122-141.sslip.io/realms/bench
+            OIDC_CLIENT_ID: artifact-keeper
+            OIDC_SCOPES: "openid profile email groups"
+            OIDC_MAP_GROUPS_TO_GROUPS: "true"
+            OIDC_ADMIN_GROUP: "/team-a"
+            AK_SSRF_ALLOW_PRIVATE_CIDRS: "192.168.0.0/16"
+            CUSTOM_CA_CERT_PATH: /etc/trust/ca-certificates.crt
+          extraVolumes:
+            - name: trust
+              configMap: {name: trust-bundle}
+          extraVolumeMounts:
+            - {name: trust, mountPath: /etc/trust, readOnly: true}
+          environmentSecrets:
+            - name: ADMIN_PASSWORD
+              secretKeyRef: {name: ak-admin-credentials, key: ADMIN_PASSWORD}
+            - name: OIDC_CLIENT_SECRET
+              secretKeyRef: {name: ak-oidc, key: client-secret}
+  destination: {server: https://kubernetes.default.svc, namespace: artifact-keeper}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [ServerSideApply=true]

@@ -1,0 +1,68 @@
+ssh: connect to host 192.168.122.141 port 22: Connection refused
+ssh: connect to host 192.168.122.141 port 22: Connection refused
+== baseline (not counted) on bench-diy-full-ak-155805 192.168.122.141
+== arm: diy-full-ak
+[01] command  install-helm                                  1.7s ok
+[02] command  create-deploy-key                             0.4s ok
+[03] ui       create-gitops-repo                            0.6s ok
+[04] command  trust-git-host-key                            0.9s ok
+[05] command  create-platform-secrets                       1.0s ok
+[06] edit     write-argocd-values                           0.4s ok
+[07] command  install-argocd                               43.7s ok
+[08] command  clone-gitops-repo                             2.1s ok
+[09] edit     write-platform-apps                           0.4s ok
+[10] edit     write-pki                                     0.4s ok
+[11] edit     write-gateway                                 0.3s ok
+[12] edit     write-keycloak-db                             0.3s ok
+[13] edit     write-root-app                                0.4s ok
+[14] command  commit-and-bootstrap                          1.4s ok
+[15] wait     wait-platform                               284.5s ok
+[16] ui       create-realm                                  8.2s ok
+[17] ui       create-groups-scope                           5.4s ok
+[18] ui       create-registry-client                        7.8s ok
+[19] ui       create-group-and-users                       17.1s ok
+[20] command  create-registry-secrets                       6.0s ok
+[21] edit     write-registry-app                            0.4s ok
+[22] command  commit-registry                               1.5s ok
+[23] wait     wait-registry                               303.6s ok
+[24] ui       create-pypi-index                             2.0s ok
+[25] verify   acceptance-env                                0.6s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 200
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_sso_via_idp": {
+    "pass": true,
+    "status": 200,
+    "provider": "Keycloak"
+  },
+  "E5_alice_admin": {
+    "ok": true,
+    "username": "alice",
+    "is_admin": true,
+    "final_url": "https://artifacts.192-168-122-141.sslip.io/callback?code=a6932e691bcf49f68c19125efdf2bdae8b4d52d1a58d11417b01967d513224b5",
+    "pass": true
+  },
+  "E6_bob_not_admin": {
+    "ok": true,
+    "username": "bob",
+    "is_admin": false,
+    "final_url": "https://artifacts.192-168-122-141.sslip.io/callback?code=860e097b46ee432bafe805cb565e6dc42e7ceb5116c4dc73345c2e82112e9051",
+    "pass": true
+  },
+  "E7_pypi_proxy": {
+    "status": 200,
+    "files_listed": 48,
+    "download_status": 200,
+    "bytes": 8186,
+    "pass": true
+  },
+  "pass": true
+}
+run 20261217T155805Z-diy-full-ak: pass -> runs/20261217T155805Z-diy-full-ak

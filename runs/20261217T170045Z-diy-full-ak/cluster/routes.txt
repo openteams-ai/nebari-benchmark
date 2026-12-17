@@ -1,0 +1,35 @@
+NAMESPACE              NAME                                       TYPE           CLUSTER-IP      EXTERNAL-IP                                                 PORT(S)                                                   AGE
+argocd                 service/argocd-applicationset-controller   ClusterIP      10.43.84.19     <none>                                                      7000/TCP                                                  9m1s
+argocd                 service/argocd-redis                       ClusterIP      10.43.194.250   <none>                                                      6379/TCP                                                  9m1s
+argocd                 service/argocd-repo-server                 ClusterIP      10.43.197.214   <none>                                                      8081/TCP                                                  9m1s
+argocd                 service/argocd-server                      ClusterIP      10.43.226.36    <none>                                                      80/TCP,443/TCP                                            9m1s
+artifact-keeper        service/artifact-keeper-backend            ClusterIP      10.43.17.104    <none>                                                      8080/TCP,9090/TCP                                         2m24s
+artifact-keeper        service/artifact-keeper-postgres           ClusterIP      10.43.35.238    <none>                                                      5432/TCP                                                  2m24s
+artifact-keeper        service/artifact-keeper-web                ClusterIP      10.43.130.138   <none>                                                      3000/TCP                                                  2m24s
+artifact-keeper        service/backend                            ExternalName   <none>          artifact-keeper-backend.artifact-keeper.svc.cluster.local   <none>                                                    2m24s
+cert-manager           service/cert-manager                       ClusterIP      10.43.212.76    <none>                                                      9402/TCP                                                  8m10s
+cert-manager           service/cert-manager-cainjector            ClusterIP      10.43.224.206   <none>                                                      9402/TCP                                                  8m10s
+cert-manager           service/cert-manager-webhook               ClusterIP      10.43.8.127     <none>                                                      443/TCP,9402/TCP                                          8m10s
+cert-manager           service/trust-manager                      ClusterIP      10.43.174.138   <none>                                                      443/TCP                                                   7m58s
+cert-manager           service/trust-manager-metrics              ClusterIP      10.43.224.122   <none>                                                      9402/TCP                                                  7m58s
+cnpg-system            service/cnpg-webhook-service               ClusterIP      10.43.216.146   <none>                                                      443/TCP                                                   8m11s
+default                service/kubernetes                         ClusterIP      10.43.0.1       <none>                                                      443/TCP                                                   9m49s
+envoy-gateway-system   service/envoy-gateway                      ClusterIP      10.43.84.84     <none>                                                      18000/TCP,18001/TCP,18002/TCP,19001/TCP,9443/TCP          7m38s
+envoy-gateway-system   service/envoy-gateway-main-34ff05ac        LoadBalancer   10.43.195.2     192.168.122.242                                             80:30933/TCP,443:30414/TCP                                7m10s
+keycloak               service/keycloak-db-r                      ClusterIP      10.43.8.93      <none>                                                      5432/TCP                                                  7m11s
+keycloak               service/keycloak-db-ro                     ClusterIP      10.43.33.79     <none>                                                      5432/TCP                                                  7m11s
+keycloak               service/keycloak-db-rw                     ClusterIP      10.43.16.32     <none>                                                      5432/TCP                                                  7m11s
+keycloak               service/keycloak-keycloakx-headless        ClusterIP      None            <none>                                                      8080/TCP                                                  8m23s
+keycloak               service/keycloak-keycloakx-http            ClusterIP      10.43.165.137   <none>                                                      9000/TCP,8080/TCP,8443/TCP                                8m23s
+kube-system            service/kube-dns                           ClusterIP      10.43.0.10      <none>                                                      53/UDP,53/TCP,9153/TCP                                    9m45s
+kube-system            service/metrics-server                     ClusterIP      10.43.96.80     <none>                                                      443/TCP                                                   9m44s
+monitoring             service/opentelemetry-collector            ClusterIP      10.43.22.130    <none>                                                      6831/UDP,14250/TCP,14268/TCP,4317/TCP,4318/TCP,9411/TCP   8m19s
+
+NAMESPACE   NAME                                     CLASS   ADDRESS           PROGRAMMED   AGE
+gateway     gateway.gateway.networking.k8s.io/main   eg      192.168.122.242   True         7m11s
+
+NAMESPACE         NAME                                                  HOSTNAMES                                AGE
+argocd            httproute.gateway.networking.k8s.io/argocd            ["argocd.192-168-122-242.sslip.io"]      7m11s
+artifact-keeper   httproute.gateway.networking.k8s.io/artifact-keeper   ["artifacts.192-168-122-242.sslip.io"]   2m24s
+gateway           httproute.gateway.networking.k8s.io/https-redirect                                             7m11s
+keycloak          httproute.gateway.networking.k8s.io/keycloak          ["keycloak.192-168-122-242.sslip.io"]    7m11s

@@ -1,0 +1,11 @@
+dex:
+  enabled: false
+configs:
+  params:
+    server.insecure: true
+  repositories:
+    envoyproxy-oci:
+      name: envoyproxy
+      url: docker.io/envoyproxy
+      type: helm
+      enableOCI: "true"

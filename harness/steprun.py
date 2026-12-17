@@ -72,6 +72,7 @@ def main() -> int:
     ap.add_argument("--ssh", required=True, help="ssh command prefix, e.g. 'ssh -i key bench@1.2.3.4'")
     ap.add_argument("--var", action="append", default=[], help="KEY=VALUE for ${KEY} substitution")
     ap.add_argument("--from-step", help="resume: skip steps before this id (development only)")
+    ap.add_argument("--until-step", help="stop after this id (demo recordings: the camera takes over)")
     args = ap.parse_args()
 
     book = yaml.safe_load(Path(args.steps).read_text())
@@ -126,6 +127,8 @@ def main() -> int:
         if rc != 0:
             print(f"see {log}", file=sys.stderr)
             return 1
+        if args.until_step and sid == args.until_step:
+            break
     return 0
 
 

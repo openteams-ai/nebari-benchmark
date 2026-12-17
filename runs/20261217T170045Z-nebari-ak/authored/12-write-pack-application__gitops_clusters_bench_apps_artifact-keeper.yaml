@@ -1,0 +1,56 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: artifact-keeper
+  namespace: argocd
+spec:
+  project: nebari-apps
+  source:
+    repoURL: http://192.168.122.1:8099/charts
+    chart: nebari-artifact-keeper-pack
+    targetRevision: 0.2.0-dev.4
+    helm:
+      releaseName: artifact-keeper
+      valuesObject:
+        nebariApp:
+          hostname: artifacts.192-168-122-89.sslip.io
+          auth:
+            sso:
+              enabled: true
+        artifact-keeper:
+          global:
+            storageClass: local-path
+          secrets:
+            existingSecret: artifact-keeper-secrets
+          # Registry core only (no scanners, SBOM analysis or search
+          # accelerator): the 16 GiB benchmark VM cannot hold the full
+          # stack. The by-hand arm installs the same set.
+          opensearch:
+            enabled: false
+          trivy:
+            enabled: false
+          scannerAdapter:
+            enabled: false
+          dependencyTrack:
+            enabled: false
+          backend:
+            scanWorkspace:
+              enabled: false
+            env:
+              # Keycloak group claims are full paths (the operator's mapper): "/team-a".
+              OIDC_ADMIN_GROUP: "/team-a"
+              # Keycloak's address resolves to a private IP here (on-premises).
+              AK_SSRF_ALLOW_PRIVATE_CIDRS: "192.168.0.0/16"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: artifact-keeper
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        nebari.dev/managed: "true"
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

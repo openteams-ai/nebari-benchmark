@@ -1,0 +1,58 @@
+ssh: connect to host 192.168.122.89 port 22: Connection refused
+ssh: connect to host 192.168.122.89 port 22: Connection refused
+== baseline (not counted) on bench-nebari-ak-170045 192.168.122.89
+== arm: nebari-ak
+[01] command  install-nic                                   4.2s ok
+[02] command  create-deploy-key                             0.3s ok
+[03] ui       create-gitops-repo                            1.2s ok
+[04] command  trust-git-host-key                            0.7s ok
+[05] edit     write-nebari-config                           0.3s ok
+[06] command  nic-deploy                                  358.4s ok
+[07] command  argocd-trust-git-host-key                    16.5s ok
+[08] wait     wait-foundational                           550.5s ok
+[09] ui       create-group-and-users                       20.4s ok
+[10] command  clone-gitops-repo                             1.6s ok
+[11] command  create-pack-secrets                           1.1s ok
+[12] edit     write-pack-application                        0.9s ok
+[13] command  commit-pack                                   1.1s ok
+[14] wait     wait-pack                                   226.9s ok
+[15] verify   acceptance-env                                0.5s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 200
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_sso_via_idp": {
+    "pass": true,
+    "status": 200,
+    "provider": "Keycloak"
+  },
+  "E5_alice_admin": {
+    "ok": true,
+    "username": "alice",
+    "is_admin": true,
+    "final_url": "https://artifacts.192-168-122-89.sslip.io/callback?code=fb477c744b604a38a114782505e1f06f0f5ddd567f148e86befb6dfe19a01fd7",
+    "pass": true
+  },
+  "E6_bob_not_admin": {
+    "ok": true,
+    "username": "bob",
+    "is_admin": false,
+    "final_url": "https://artifacts.192-168-122-89.sslip.io/callback?code=839abe12ba584c0ab2ebdb0854f4151e8a8fe16b6943a6019778df504cb9dc9d",
+    "pass": true
+  },
+  "E7_pypi_proxy": {
+    "status": 200,
+    "files_listed": 48,
+    "download_status": 200,
+    "bytes": 8186,
+    "pass": true
+  },
+  "pass": true
+}
+run 20261217T170045Z-nebari-ak: pass -> runs/20261217T170045Z-nebari-ak

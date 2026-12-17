@@ -77,6 +77,8 @@ while IFS='=' read -r k v; do [[ -n "$k" && "$k" != \#* ]] && vars+=(--var "$k=$
 python3 "$root/harness/steprun.py" --steps "$steps" --out "$out" --ssh "${sshc[*]}" "${vars[@]}"
 
 echo "== acceptance"
-"${sshc[@]}" 'cat > ~/check.py' <"$root/acceptance/check.py"
+# The runbook may name its acceptance script (acceptance: check_ak.py); default check.py.
+check=$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1])).get("acceptance", "check.py"))' "$steps")
+"${sshc[@]}" 'cat > ~/check.py' <"$root/acceptance/$check"
 if "${sshc[@]}" 'python3 ~/check.py' >"$out/acceptance.json"; then result=pass; fi
 cat "$out/acceptance.json"

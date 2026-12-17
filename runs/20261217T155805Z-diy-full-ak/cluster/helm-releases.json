@@ -1,0 +1,1 @@
+[{"name":"argocd","namespace":"argocd","revision":"1","updated":"2026-12-17 15:59:15.716929704 +0000 UTC","status":"deployed","chart":"argo-cd-9.7.1","app_version":"v3.4.4"}]

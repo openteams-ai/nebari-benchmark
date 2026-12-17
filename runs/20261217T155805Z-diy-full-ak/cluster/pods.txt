@@ -1,0 +1,24 @@
+NAMESPACE              NAME                                                READY   STATUS    RESTARTS   AGE     IP           NODE                       NOMINATED NODE   READINESS GATES
+argocd                 argocd-application-controller-0                     1/1     Running   0          11m     10.42.0.10   bench-diy-full-ak-155805   <none>           <none>
+argocd                 argocd-applicationset-controller-7fd8b965fb-p4b4s   1/1     Running   0          11m     10.42.0.9    bench-diy-full-ak-155805   <none>           <none>
+argocd                 argocd-notifications-controller-5c5fc5d558-2pj9r    1/1     Running   0          11m     10.42.0.7    bench-diy-full-ak-155805   <none>           <none>
+argocd                 argocd-redis-547694f684-tk97b                       1/1     Running   0          11m     10.42.0.6    bench-diy-full-ak-155805   <none>           <none>
+argocd                 argocd-repo-server-dddf64b76-tst6m                  1/1     Running   0          11m     10.42.0.8    bench-diy-full-ak-155805   <none>           <none>
+argocd                 argocd-server-67c45f6869-bxdvn                      1/1     Running   0          11m     10.42.0.11   bench-diy-full-ak-155805   <none>           <none>
+artifact-keeper        artifact-keeper-backend-6c47dd7dfb-kw7mr            1/1     Running   0          2m30s   10.42.0.30   bench-diy-full-ak-155805   <none>           <none>
+artifact-keeper        artifact-keeper-postgres-0                          1/1     Running   0          2m30s   10.42.0.31   bench-diy-full-ak-155805   <none>           <none>
+artifact-keeper        artifact-keeper-web-8b4d8d77d-4zsdz                 1/1     Running   0          2m30s   10.42.0.27   bench-diy-full-ak-155805   <none>           <none>
+cert-manager           cert-manager-69995b78-n79td                         1/1     Running   0          10m     10.42.0.14   bench-diy-full-ak-155805   <none>           <none>
+cert-manager           cert-manager-cainjector-685769d44f-hkpnk            1/1     Running   0          10m     10.42.0.15   bench-diy-full-ak-155805   <none>           <none>
+cert-manager           cert-manager-webhook-67f78689b8-2zl55               1/1     Running   0          10m     10.42.0.16   bench-diy-full-ak-155805   <none>           <none>
+cert-manager           trust-manager-6db9f66446-k25zd                      1/1     Running   0          10m     10.42.0.19   bench-diy-full-ak-155805   <none>           <none>
+cnpg-system            cloudnative-pg-67d8fb678f-vcrdz                     1/1     Running   0          10m     10.42.0.17   bench-diy-full-ak-155805   <none>           <none>
+envoy-gateway-system   envoy-gateway-65755f4cc9-8zg9k                      1/1     Running   0          10m     10.42.0.22   bench-diy-full-ak-155805   <none>           <none>
+envoy-gateway-system   envoy-gateway-main-34ff05ac-5d665d44f7-577vz        2/2     Running   0          9m31s   10.42.0.25   bench-diy-full-ak-155805   <none>           <none>
+keycloak               keycloak-db-1                                       1/1     Running   0          9m24s   10.42.0.26   bench-diy-full-ak-155805   <none>           <none>
+keycloak               keycloak-keycloakx-0                                1/1     Running   0          10m     10.42.0.12   bench-diy-full-ak-155805   <none>           <none>
+kube-system            coredns-5cb5d68b4b-jk9m2                            1/1     Running   0          11m     10.42.0.3    bench-diy-full-ak-155805   <none>           <none>
+kube-system            local-path-provisioner-68868f474b-4f877             1/1     Running   0          11m     10.42.0.2    bench-diy-full-ak-155805   <none>           <none>
+kube-system            metrics-server-64559d4cb6-985k7                     1/1     Running   0          11m     10.42.0.4    bench-diy-full-ak-155805   <none>           <none>
+kube-system            svclb-envoy-gateway-main-34ff05ac-72f31bdc-wb9p9    2/2     Running   0          9m31s   10.42.0.24   bench-diy-full-ak-155805   <none>           <none>
+monitoring             opentelemetry-collector-5f67bf4d49-rpsg4            1/1     Running   0          10m     10.42.0.13   bench-diy-full-ak-155805   <none>           <none>

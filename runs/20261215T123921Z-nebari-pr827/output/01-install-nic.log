@@ -1,0 +1,10 @@
+nic: OK
+{"time":"2026-12-15T12:40:33.775778635Z","level":"INFO","msg":"Version command executed","version":"dev","commit":"none","date":"unknown"}
+Nebari Infrastructure Core (NIC)
+Version: dev
+Commit: none
+Built: unknown
+OpenTofu version: 1.13.2 (downloaded by nic)
+Registered cloud providers: [aws gcp azure local hetzner existing]
+Registered DNS providers: [cloudflare]
+Registered repository providers: [existing local]

@@ -66,10 +66,70 @@ workarounds are counted against Nebari.
 | 3 | The pack's namespace needs the `nebari.dev/managed=true` label, or the operator skips the app and the hub crash-loops | data-science-pack / nebari-operator |
 | 4 | With a self-signed CA, the hub's OAuth token call to Keycloak fails TLS; needs the in-cluster `keycloak.backchannelURL` | data-science-pack |
 | 5 | The pack lets every realm user into the hub by default; group restriction needs a `hub.extraConfig` override | data-science-pack |
-| 6 | Argo CD single sign-on is configured but fails with a self-signed CA (argocd-server cannot verify Keycloak) | NIC |
+| 6 | Argo CD single sign-on is configured but fails with a self-signed CA (argocd-server cannot verify Keycloak). Fix: the cluster CA as `rootCA` inside Argo CD's `oidc.config`, which NIC could set itself when `certificate.type` is `selfsigned` (done off camera for the [demo recordings](demo/README.md)) | NIC |
 
 Items 1, 4 and 6 only appear with self-hosted Git or self-signed TLS. That is
 the on-premises case.
+
+## Second workload: an artifact registry (2026-12-17)
+
+The same comparison with a different capability: instead of a JupyterHub for
+one group, [Artifact Keeper](https://artifactkeeper.com), a universal
+package registry, with Keycloak single sign-on, group `team-a` as its
+administrators, and a PyPI pull-through index everyone can resolve from.
+End state and checks: [`spec/end-state-ak.md`](spec/end-state-ak.md),
+[`acceptance/check_ak.py`](acceptance/check_ak.py).
+
+| Arm | What it is |
+|---|---|
+| `nebari-ak` | The `nebari` platform steps unchanged, plus the [artifact-keeper pack](https://github.com/nebari-dev/artifact-keeper-pack) (one Argo CD Application in Git) |
+| `diy-full-ak` | The `diy-full` platform steps unchanged, plus the upstream artifact-keeper chart wired by hand: Keycloak client, secrets, routes, CA trust, SSO environment, the PyPI index |
+
+Both arms install the registry core only (backend, console, Postgres) so it
+fits next to the platform on the 16 GiB VM. The pack is unreleased at the
+time of writing, so the benchmark host serves a local build of it
+(`AK_PACK_REPO` in `infra/versions.env`); the by-hand arm installs the
+published upstream chart.
+
+### Results (N=3 per arm, all passing, no failed attempts)
+
+The platform half of each arm is the first workload's runbook unchanged, so
+the comparison that matters is the **capability half**: what it takes to add
+the registry once the platform is up and the users exist.
+
+| Metric (capability steps only) | Pack on Nebari | By hand, like-for-like platform |
+|---|---|---|
+| Operator steps | **3** (secrets, one Application file, commit) | 6 (Keycloak client, secrets, Application file, commit, create the PyPI index) |
+| Security steps | **3** | 5 |
+| Config lines written | **51** | 61 |
+| Things the operator has to know | the pack's values: hostname, `sso.enabled`, the admin group | the registry's OIDC environment, CA trust knob, SSRF allow-list, Gateway API route block, the chart's Secret keys, the admin API |
+| Unattended wait after the commit, median (range) | 5.8 min (3.8-7.4) | 5.1 min (3.4-7.4) |
+
+| Metric (whole arm) | `nebari-ak` | `diy-full-ak` |
+|---|---|---|
+| Operator steps | **12** | 22 |
+| Security steps | **10** | 18 |
+| Files / lines written | **2 / 68** | 7 / 383 |
+| Components the operator integrates | **2** | 9 |
+| Unattended rollout, median (range) | 19.7 min (18.0-27.2) | 11.5 min (9.4-13.9) |
+
+**How to read it.** The pack removes the Keycloak client, the route and TLS
+wiring, the CA trust and the SSO environment from the operator's plate; what
+is left is the pack's own values. Wall time is a wash: after the commit both
+sides wait for Argo CD's Git poll and the image pulls, and the whole-arm gap
+is the platform half from the first workload. Caveats and the full story:
+[`results/findings-ak.md`](results/findings-ak.md); whole-arm numbers from
+`python3 results/aggregate.py` in [`results/summary.md`](results/summary.md).
+
+Problems found on the Nebari side while building it, both in
+nebari-operator v0.2.0 (fixed or worked around in the pack on its
+`bump-upstream-1.9.55` branch, which also moves it to upstream chart 1.9.55,
+completes its route list and adds a release workflow):
+
+| # | Problem | Where |
+|---|---|---|
+| 7 | **Two NebariApps cannot share a hostname** (one listener per app, same hostname = Gateway conflict), and the suggested `routing.tls.enabled=false` routes over plain HTTP. The pack works around it with one NebariApp plus a hand-written HTTPRoute on the app's listener. [Write-up](docs/nebari-operator-one-hostname.md) | nebari-operator |
+| 8 | The operator's group-membership mapper emits **full group paths** (`/team-a`); applications that compare a configured group name verbatim must be given the path. A documentation problem (fixed in the pack) | nebari-operator / pack docs |
 
 ## Reproduce
 
@@ -83,6 +143,8 @@ infra/vm.sh image                 # fetch and verify the locked base image (once
 harness/run.sh nebari             # one run of the Nebari arm
 harness/run.sh diy                # one run of the minimum by-hand arm
 harness/run.sh diy-full           # one run of the like-for-like by-hand arm
+harness/run.sh nebari-ak          # Artifact Keeper workload, Nebari (pack served by the host, see versions.env)
+harness/run.sh diy-full-ak        # Artifact Keeper workload, like-for-like by hand
 python3 results/aggregate.py      # summary table from every run in runs/
 ```
 
@@ -99,18 +161,31 @@ host in `meta.json`.
 
 - Timed human run per arm, for engineer hands-on time.
 - Review of the by-hand runbooks by an engineer outside the Nebari team.
-- Profile why Nebari's rollout is slower (Argo CD sync timing). Experimental arms that install a locally built NIC: `arms/nebari-fixed` (v0.19.0 + fix), `arms/nebari-main`, `arms/nebari-main-fixed`; not part of the headline table.
+- Profile why Nebari's rollout is slower (Argo CD sync timing). Experimental arms that install a locally built NIC: `arms/nebari-fixed` (v0.19.0 + fix), `arms/nebari-main`, `arms/nebari-main-fixed`, `arms/nebari-pr827` (main + the reviewed PR); not part of the headline table.
+
+## Demo recordings
+
+The Tradewinds video's screen recordings are the arms performed on camera:
+the same VM tooling and runbooks, with a driver typing into a real terminal
+and browser on a virtual display while ffmpeg records it, one continuous
+take per clip with a clock in the frame. Clips A and B are the Nebari arm
+(the platform deploy; a pack with a group-gated profile). Clips C and D are
+the second workload from "platform up": the artifact-keeper pack, then the
+same registry by hand. How they were made, what is off camera and why:
+[`demo/README.md`](demo/README.md). The recordings themselves (`demo/out/`)
+are not in Git.
 
 ## Layout
 
 ```
-spec/        end state every arm must reach
+spec/        end state every arm must reach (end-state.md: JupyterHub; end-state-ak.md: Artifact Keeper)
 METHOD.md    counting rules, security-step rule, controls, fairness
 infra/       VM lifecycle (libvirt + cloud-init), pinned versions
 harness/     run orchestration, step runner, collectors
 arms/        one runbook per arm (the operator's work, as data)
-acceptance/  checks E1-E6, identical for every arm
+acceptance/  checks, identical for every arm of a workload (check.py: E1-E6; check_ak.py: E1-E7)
 runs/        raw evidence per run
 results/     aggregate tables and findings
 docs/        write-ups of problems found
+demo/        the Tradewinds screen recordings: prepare, record, check
 ```

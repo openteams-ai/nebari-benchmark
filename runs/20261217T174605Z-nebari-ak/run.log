@@ -1,0 +1,57 @@
+ssh: connect to host 192.168.122.172 port 22: Connection refused
+== baseline (not counted) on bench-nebari-ak-174605 192.168.122.172
+== arm: nebari-ak
+[01] command  install-nic                                   6.5s ok
+[02] command  create-deploy-key                             0.3s ok
+[03] ui       create-gitops-repo                            1.2s ok
+[04] command  trust-git-host-key                            0.7s ok
+[05] edit     write-nebari-config                           0.3s ok
+[06] command  nic-deploy                                  339.1s ok
+[07] command  argocd-trust-git-host-key                    16.4s ok
+[08] wait     wait-foundational                           340.1s ok
+[09] ui       create-group-and-users                       20.5s ok
+[10] command  clone-gitops-repo                             1.3s ok
+[11] command  create-pack-secrets                           1.0s ok
+[12] edit     write-pack-application                        0.3s ok
+[13] command  commit-pack                                   0.7s ok
+[14] wait     wait-pack                                   348.9s ok
+[15] verify   acceptance-env                                0.5s ok
+== acceptance
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 200
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_sso_via_idp": {
+    "pass": true,
+    "status": 200,
+    "provider": "Keycloak"
+  },
+  "E5_alice_admin": {
+    "ok": true,
+    "username": "alice",
+    "is_admin": true,
+    "final_url": "https://artifacts.192-168-122-172.sslip.io/callback?code=1f734785d97443ebb3d9bb6d430ae9fd5ccd83d1e1fcbaf14b8ede8dc684df77",
+    "pass": true
+  },
+  "E6_bob_not_admin": {
+    "ok": true,
+    "username": "bob",
+    "is_admin": false,
+    "final_url": "https://artifacts.192-168-122-172.sslip.io/callback?code=3f3dc13b25734fbdb27d85e1ec0b578d86edb657744e69c17008288165d459c4",
+    "pass": true
+  },
+  "E7_pypi_proxy": {
+    "status": 200,
+    "files_listed": 48,
+    "download_status": 200,
+    "bytes": 8186,
+    "pass": true
+  },
+  "pass": true
+}
+run 20261217T174605Z-nebari-ak: pass -> runs/20261217T174605Z-nebari-ak

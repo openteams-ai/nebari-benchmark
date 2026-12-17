@@ -1,0 +1,37 @@
+{
+  "E1_tls": {
+    "pass": true,
+    "status": 200
+  },
+  "E3_reachable": {
+    "pass": true,
+    "status": 200
+  },
+  "E4_sso_via_idp": {
+    "pass": true,
+    "status": 200,
+    "provider": "Keycloak"
+  },
+  "E5_alice_admin": {
+    "ok": true,
+    "username": "alice",
+    "is_admin": true,
+    "final_url": "https://artifacts.192-168-122-227.sslip.io/callback?code=1c7187b8d2ca4f19af96812de20fab5655d3791934a45b3c16087f597f52a2f9",
+    "pass": true
+  },
+  "E6_bob_not_admin": {
+    "ok": true,
+    "username": "bob",
+    "is_admin": false,
+    "final_url": "https://artifacts.192-168-122-227.sslip.io/callback?code=814499cfa8ac40eaa649ca3fda913262878f96ed3340b82986321f79b66dea76",
+    "pass": true
+  },
+  "E7_pypi_proxy": {
+    "status": 200,
+    "files_listed": 48,
+    "download_status": 200,
+    "bytes": 8186,
+    "pass": true
+  },
+  "pass": true
+}

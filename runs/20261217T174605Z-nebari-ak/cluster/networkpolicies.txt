@@ -1,0 +1,2 @@
+NAMESPACE       NAME                   POD-SELECTOR                                                             AGE
+nebari-system   nebari-landing-redis   app.kubernetes.io/instance=nebari-landing,app.kubernetes.io/name=redis   10m

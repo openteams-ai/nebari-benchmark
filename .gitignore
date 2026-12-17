@@ -2,3 +2,5 @@ runs/*/key/
 *.part
 __pycache__/
 dev/
+demo/state/
+demo/out/
