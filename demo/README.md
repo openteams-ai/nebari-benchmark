@@ -24,12 +24,25 @@ steps through a real terminal and a real browser on a virtual display, at a
 human pace, while ffmpeg records the display.
 
 ```
-demo/record.sh --name take1        all three steps below, logged to demo/out/record-take1.log
-demo/prepare.sh --name take1       fresh VM, k3s baseline, runbook up to write-nebari-config
-demo/clip_a.py  --name take1       record clip A (the deploy)             -> demo/out/clip-a-<utc>.mp4 + .times
-demo/clip_b.py  --name take1       record clip B (the pack) on that VM    -> demo/out/clip-b-<utc>.mp4 + .times
-infra/vm.sh destroy <vm>           when done (the VM name is in demo/state/take1/env)
+demo/record.sh --arm nebari-fixed2 --name take3   all three steps below, logged to demo/out/record-take3.log
+demo/prepare.sh --arm nebari-fixed2 --name take3  fresh VM, k3s baseline, runbook up to write-nebari-config
+demo/clip_a.py  --name take3       record clip A (the deploy)             -> demo/out/clip-a-<utc>.mp4 + .times
+demo/clip_b.py  --name take3       record clip B (the pack) on that VM    -> demo/out/clip-b-<utc>.mp4 + .times
+infra/vm.sh destroy <vm>           when done (the VM name is in demo/state/take3/env)
 ```
+
+**Which NIC is on camera.** The delivered clips (take 3, 2026-12-17) run
+`arms/nebari-fixed2`: NIC v0.19.0 plus two fixes that are open upstream,
+[PR #827](https://github.com/nebari-dev/nebari-infrastructure-core/pull/827)
+(Argo CD gets the Git host key, benchmark problem #1) and
+[#513](https://github.com/nebari-dev/nebari-infrastructure-core/issues/513)
+(Argo CD server-side diff, benchmark problem #9). The first removes the
+manual host-key command after `nic deploy`; the second removes the
+permanent `OutOfSync` rows on `gateway-config`, `httproutes` and every
+pack. Nothing else differs from the release: the binary is built from the
+v0.19.0 tag with those two changes cherry-picked (`nic version` on camera
+prints `v0.19.0-3-g8da2696`). `--arm nebari` records stock v0.19.0 with
+the host-key step on camera and the OutOfSync rows visible, as take 2 did.
 
 - **Display**: `Xvfb :99` at 1920x1080, `openbox` with window decorations off.
 - **Terminal**: `alacritty` (JetBrains Mono 20 pt, `files/alacritty.toml`) running `tmux`
@@ -57,11 +70,12 @@ with `playwright` installed, `playwright install chromium`.
   Git host key) run through `steprun.py` in `prepare.sh`. The clip starts at the file.
 - **Demo-only cosmetics** in `prepare.sh`: hostname `demo`, `vim` with syntax colours, a
   prompt without IPs. None of it changes what gets deployed.
-- **The Argo CD host-key workaround** (benchmark problem #1) is on camera, as one command
-  (`./fix-argocd-host-key.sh`, written by `prepare.sh` from the runbook step's exact
-  commands) right after `nic deploy`. With `--arm nebari-fixed` (NIC v0.19.0 plus
-  [PR #827](https://github.com/nebari-dev/nebari-infrastructure-core/pull/827)) the
-  step does not exist and the rollout is unattended from `nic deploy` to Healthy.
+- **The Argo CD host-key workaround** (benchmark problem #1) exists only for stock
+  v0.19.0 with a self-hosted SSH Git repository. With `--arm nebari` it is on camera as
+  one command (`./fix-argocd-host-key.sh`, written by `prepare.sh` from the runbook
+  step's exact commands) right after `nic deploy`. With `--arm nebari-fixed2` (the
+  delivered take) the step does not exist and the rollout is unattended from
+  `nic deploy` to Healthy.
 - **Demo users** (`team-a`; `analyst-a` in it; `analyst-b` not) are created over the side
   SSH connection with `kcadm`, the runbook's UI-equivalent for the Keycloak console, while
   the terminal shows the applications becoming Healthy. Passwords are `demo-<user>-pw`.
@@ -107,11 +121,18 @@ registry console through Keycloak as an administrator. The clock in the
 status bar is the stopwatch; the `.times` file has a mark per runbook step.
 
 ```bash
-demo/prepare.sh  --arm nebari-ak   --name c --until clone-gitops-repo        # ~20 min, off camera
-demo/clip_pack.py --arm nebari-ak   --name c                                 # the pack: 3 steps + 1 wait
-demo/prepare.sh  --arm diy-full-ak --name d --until create-group-and-users   # ~12 min, off camera
-demo/clip_pack.py --arm diy-full-ak --name d                                 # by hand: 6 steps + 1 wait
+demo/prepare.sh  --arm nebari-ak-fixed2 --name c2 --until clone-gitops-repo   # ~20 min, off camera
+demo/clip_pack.py --arm nebari-ak-fixed2 --name c2                            # the pack: 3 steps + 1 wait
+demo/prepare.sh  --arm diy-full-ak --name d2 --until create-group-and-users   # ~12 min, off camera
+demo/clip_pack.py --arm diy-full-ak --name d2                                 # by hand: 6 steps + 1 wait
 ```
+
+`nebari-ak-fixed2` is the `nebari-ak` runbook on the same patched NIC build as
+clip A (see "Which NIC is on camera" above), so there is no host-key step and
+no OutOfSync row. The by-hand Application carries Argo CD's per-app
+`ServerSideDiff=true` annotation for the same reason; on a stock Argo CD that
+is something the person doing it by hand has to know. `--arm nebari-ak` and
+the runbook without the annotation are what the benchmark numbers measured.
 
 What the camera shows is the runbook itself (`arms/<arm>/steps.yaml`), step
 by step from the first capability step: the driver types each command step's

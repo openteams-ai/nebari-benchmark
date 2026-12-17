@@ -1,0 +1,231 @@
+# DEMO ARM: nebari-ak on NIC v0.19.0 plus two fixes open upstream (#827 host key, #513 server-side diff).
+# Nebari arm, Artifact Keeper workload: NIC on an existing k3s cluster + the
+# artifact-keeper pack (a universal artifact registry) with Keycloak single
+# sign-on, group team-a as the registry's administrators, and the default
+# PyPI pull-through index. End state: spec/end-state-ak.md.
+# The platform steps are the nebari arm's, unchanged; only the pack differs.
+arm: nebari-ak-fixed2
+acceptance: check_ak.py
+components:
+  - nebari-infrastructure-core (nic)
+  - nebari-artifact-keeper-pack
+
+steps:
+  - id: install-nic
+    kind: command
+    desc: Install a locally built NIC binary (v0.19.0 + PR #827 host-key fix + #513 server-side diff, served by the benchmark host) and verify its checksum
+    run: |
+      cd /tmp
+      curl -fsSL -o nic http://192.168.122.1:8099/nic-019-fixes-linux-amd64
+      echo "f0aa9e887005c3899c38432918bd9ed59311e006b5575361cf141b6480314efb  nic" | sha256sum -c -
+      sudo install -m 0755 nic /usr/local/bin/nic
+      nic version
+
+  - id: create-deploy-key
+    kind: command
+    security: true
+    desc: Generate an SSH deploy key for the GitOps repository
+    run: |
+      ssh-keygen -q -t ed25519 -N '' -C nebari-gitops -f ~/.ssh/nebari-gitops
+
+  - id: create-gitops-repo
+    kind: ui
+    security: true
+    desc: Create an empty GitOps repository on the Git server and add the deploy key with write access
+    ui_equivalent: "GitLab: New project 'bench-gitops'; Settings > Repository > Deploy keys > add key, grant write"
+    run: |
+      sudo -u git git init -q --bare -b main /srv/git/bench.git
+      sudo tee -a /home/git/.ssh/authorized_keys < ~/.ssh/nebari-gitops.pub >/dev/null
+      sudo chown git:git /home/git/.ssh/authorized_keys; sudo chmod 600 /home/git/.ssh/authorized_keys
+      t=$(mktemp -d); git -C $t init -q -b main; git -C $t -c user.name=bench -c user.email=bench@example.test commit -q --allow-empty -m init
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git -C $t push -q ssh://git@${VM_IP}/srv/git/bench.git main
+
+  - id: trust-git-host-key
+    kind: command
+    security: true
+    desc: Record the Git server's SSH host key so NIC verifies it (no insecure skip)
+    run: |
+      ssh-keyscan -t ed25519,ecdsa,rsa ${VM_IP} 2>/dev/null >> ~/.ssh/known_hosts
+
+  - id: write-nebari-config
+    kind: edit
+    security: true
+    desc: Write the one Nebari config file
+    file: ~/nebari-config.yaml
+    content: |
+      project_name: bench
+      domain: ${DOMAIN}
+      certificate:
+        type: selfsigned
+      cluster:
+        existing:
+          kubeconfig: /home/bench/.kube/config
+          context: default
+          storage_class: local-path
+      repository:
+        existing:
+          url: ssh://git@${VM_IP}/srv/git/bench.git
+          branch: main
+          path: clusters/bench
+          auth:
+            ssh:
+              env: GIT_SSH_KEY
+
+  - id: nic-deploy
+    kind: command
+    security: true
+    desc: Deploy the platform (ArgoCD, Envoy Gateway, cert-manager, Keycloak, operator, landing page)
+    timeout: 2400
+    run: |
+      export GIT_SSH_KEY="$(cat ~/.ssh/nebari-gitops)"
+      nic deploy -f ~/nebari-config.yaml
+
+  - id: wait-foundational
+    kind: wait
+    desc: Wait until every foundational ArgoCD application is Healthy and its last sync succeeded
+    # Sync status is not used: Gateway API objects show permanent cosmetic drift
+    # (server-side defaults) after a successful sync.
+    timeout: 1800
+    run: |
+      for i in $(seq 1 180); do
+        bad=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[*]}{.status.health.status}/{.status.operationState.phase}{"\n"}{end}' | grep -vc '^Healthy/Succeeded$' || true)
+        [ "$bad" = 0 ] && exit 0; sleep 10
+      done
+      kubectl -n argocd get applications.argoproj.io; exit 1
+
+  - id: create-group-and-users
+    kind: ui
+    security: true
+    desc: Create group team-a (the registry's administrators) and users alice (in team-a) and bob in the Keycloak admin console
+    ui_equivalent: "Keycloak admin console, realm nebari: Groups > Create 'team-a'; Users > Add alice (join team-a, set password); Users > Add bob (set password)"
+    run: |
+      pw=$(nic outputs -f ~/nebari-config.yaml --show-secrets --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["keycloak_admin_password"])')
+      kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+      kc config credentials --server http://localhost:8080 --realm master --user admin --password "$pw"
+      kc create groups -r nebari -s name=team-a
+      gid=$(kc get groups -r nebari -q search=team-a --fields id --format csv --noquotes | head -1)
+      for u in alice bob; do
+        kc create users -r nebari -s username=$u -s enabled=true -s email=$u@example.test -s emailVerified=true -s firstName=$u -s lastName=bench
+        kc set-password -r nebari --username $u --new-password "bench-$u-pw"
+      done
+      uid=$(kc get users -r nebari -q username=alice --fields id --format csv --noquotes | head -1)
+      kc update users/$uid/groups/$gid -r nebari -s realm=nebari -s userId=$uid -s groupId=$gid -n
+
+  - id: clone-gitops-repo
+    kind: command
+    desc: Clone the GitOps repository NIC populated
+    run: |
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git clone -q ssh://git@${VM_IP}/srv/git/bench.git ~/gitops
+
+  - id: create-pack-secrets
+    kind: command
+    security: true
+    desc: Create the pack's namespace and its credentials (registry admin password, JWT signing secret, database password)
+    run: |
+      kubectl create namespace artifact-keeper
+      kubectl label namespace artifact-keeper nebari.dev/managed=true
+      kubectl -n artifact-keeper create secret generic ak-admin-credentials \
+        --from-literal=ADMIN_PASSWORD="$(openssl rand -base64 18)"
+      pg=$(openssl rand -hex 16)
+      kubectl -n artifact-keeper create secret generic artifact-keeper-secrets \
+        --from-literal=JWT_SECRET="$(openssl rand -base64 48 | tr -d '\n')" \
+        --from-literal=POSTGRES_PASSWORD="$pg" \
+        --from-literal=DATABASE_URL="postgresql://registry:$pg@artifact-keeper-postgres:5432/artifact_registry"
+
+  - id: write-pack-application
+    kind: edit
+    security: true
+    desc: Add the artifact-keeper pack to the GitOps repo with Keycloak SSO; team-a members become registry administrators
+    file: ~/gitops/clusters/bench/apps/artifact-keeper.yaml
+    content: |
+      apiVersion: argoproj.io/v1alpha1
+      kind: Application
+      metadata:
+        name: artifact-keeper
+        namespace: argocd
+      spec:
+        project: nebari-apps
+        source:
+          repoURL: ${AK_PACK_REPO}
+          chart: nebari-artifact-keeper-pack
+          targetRevision: ${AK_PACK_VERSION}
+          helm:
+            releaseName: artifact-keeper
+            valuesObject:
+              nebariApp:
+                hostname: artifacts.${DOMAIN}
+                auth:
+                  sso:
+                    enabled: true
+              artifact-keeper:
+                global:
+                  storageClass: local-path
+                secrets:
+                  existingSecret: artifact-keeper-secrets
+                # Registry core only (no scanners, SBOM analysis or search
+                # accelerator): the 16 GiB benchmark VM cannot hold the full
+                # stack. The by-hand arm installs the same set.
+                opensearch:
+                  enabled: false
+                trivy:
+                  enabled: false
+                scannerAdapter:
+                  enabled: false
+                dependencyTrack:
+                  enabled: false
+                backend:
+                  scanWorkspace:
+                    enabled: false
+                  env:
+                    # Keycloak group claims are full paths (the operator's mapper): "/team-a".
+                    OIDC_ADMIN_GROUP: "/team-a"
+                    # Keycloak's address resolves to a private IP here (on-premises).
+                    AK_SSRF_ALLOW_PRIVATE_CIDRS: "192.168.0.0/16"
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: artifact-keeper
+        syncPolicy:
+          automated:
+            prune: true
+            selfHeal: true
+          managedNamespaceMetadata:
+            labels:
+              nebari.dev/managed: "true"
+          syncOptions:
+            - CreateNamespace=true
+            - ServerSideApply=true
+
+  - id: commit-pack
+    kind: command
+    security: true
+    desc: Commit and push the pack to the GitOps repo (ArgoCD picks it up)
+    run: |
+      cd ~/gitops && git add clusters/bench/apps/artifact-keeper.yaml
+      git -c user.name=bench -c user.email=bench@example.test commit -qm "Add artifact-keeper pack; team-a administers it"
+      GIT_SSH_COMMAND="ssh -i ~/.ssh/nebari-gitops -o StrictHostKeyChecking=no" git push -q origin main
+
+  - id: wait-pack
+    kind: wait
+    desc: Wait for the pack to sync (including its default-repositories hook) and the registry to answer through the gateway
+    timeout: 1800
+    run: |
+      kubectl -n cert-manager get secret nebari-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
+      for i in $(seq 1 180); do
+        s=$(kubectl -n argocd get application artifact-keeper -o jsonpath='{.status.health.status}/{.status.operationState.phase}' 2>/dev/null || true)
+        code=$(curl -s --cacert ~/ca.crt -o /dev/null -w '%{http_code}' https://artifacts.${DOMAIN}/health || true)
+        [ "$s" = Healthy/Succeeded ] && [ "$code" = 200 ] && exit 0; sleep 10
+      done
+      kubectl -n argocd get application artifact-keeper -o yaml | tail -40; exit 1
+
+  - id: acceptance-env
+    kind: verify
+    desc: Export the cluster CA and write the acceptance inputs (harness glue, not counted)
+    run: |
+      kubectl -n cert-manager get secret nebari-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > ~/ca.crt
+      cat > ~/acceptance.env <<EOF
+      APP_URL=https://artifacts.${DOMAIN}
+      CA_FILE=/home/bench/ca.crt
+      IDP_HOST=keycloak.${DOMAIN}
+      ALICE_PASSWORD=bench-alice-pw
+      BOB_PASSWORD=bench-bob-pw
+      EOF

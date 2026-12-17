@@ -130,7 +130,7 @@ completes its route list and adds a release workflow):
 |---|---|---|
 | 7 | **Two NebariApps cannot share a hostname** (one listener per app, same hostname = Gateway conflict), and the suggested `routing.tls.enabled=false` routes over plain HTTP. The pack works around it with one NebariApp plus a hand-written HTTPRoute on the app's listener. [Write-up](docs/nebari-operator-one-hostname.md) | nebari-operator |
 | 8 | The operator's group-membership mapper emits **full group paths** (`/team-a`); applications that compare a configured group name verbatim must be given the path. A documentation problem (fixed in the pack) | nebari-operator / pack docs |
-| 9 | **Permanent `OutOfSync` on `gateway-config` and `httproutes`** (every NIC install, with or without a pack; health stays Healthy): the operator adds a TLS listener per NebariApp to the Gateway that Git does not have, and the API server fills in `group`/`kind` defaults on the route `parentRefs`. Cosmetic; needs an `ignoreDifferences` rule and explicit `group`/`kind` in NIC's route manifests. A pack Application shows the same for the same reasons (defaults on its StatefulSet and HTTPRoute, its hook ConfigMap) | NIC |
+| 9 | **Permanent `OutOfSync` on `gateway-config` and `httproutes`** (every NIC install, with or without a pack; health stays Healthy): the operator adds a TLS listener per NebariApp to the Gateway that Git does not have, and the API server fills in `group`/`kind` defaults on the route `parentRefs`. Cosmetic. Fix: Argo CD's server-side diff (`controller.diff.server.side=true`), which sees both defaults and field ownership: verified on a fresh install (0 OutOfSync rows, 15 apps), NIC issue [#513](https://github.com/nebari-dev/nebari-infrastructure-core/issues/513), change prepared as ADR-0025. A pack Application shows the same for the same reasons (defaults on its StatefulSet and HTTPRoute); per-app, the annotation `argocd.argoproj.io/compare-options: ServerSideDiff=true` does the same | NIC |
 
 ## Reproduce
 
@@ -162,7 +162,7 @@ host in `meta.json`.
 
 - Timed human run per arm, for engineer hands-on time.
 - Review of the by-hand runbooks by an engineer outside the Nebari team.
-- Profile why Nebari's rollout is slower (Argo CD sync timing). Experimental arms that install a locally built NIC: `arms/nebari-fixed` (v0.19.0 + fix), `arms/nebari-main`, `arms/nebari-main-fixed`, `arms/nebari-pr827` (main + the reviewed PR); not part of the headline table.
+- Profile why Nebari's rollout is slower (Argo CD sync timing). Experimental arms that install a locally built NIC: `arms/nebari-fixed` (v0.19.0 + fix), `arms/nebari-main`, `arms/nebari-main-fixed`, `arms/nebari-pr827` (main + the reviewed PR); not part of the headline table. Demo arms `arms/nebari-fixed2` and `arms/nebari-ak-fixed2` (v0.19.0 + #827 + #513, no host-key step, no OutOfSync rows) exist for the recordings only.
 
 ## Demo recordings
 

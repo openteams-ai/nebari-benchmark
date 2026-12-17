@@ -35,11 +35,15 @@ FIRST_ON_CAMERA = {"nebari-ak": "create-pack-secrets", "diy-full-ak": "create-re
 CA_SECRET = {"nebari-ak": "nebari-root-ca", "diy-full-ak": "root-ca"}
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--arm", choices=sorted(FIRST_ON_CAMERA), required=True)
+ap.add_argument("--arm", required=True, help="nebari-ak or diy-full-ak, or a variant of one (nebari-ak-fixed2, ...)")
 ap.add_argument("--name", default="demo")
 ap.add_argument("--no-record", action="store_true")
 ap.add_argument("--start", help="first runbook step on camera (default: the arm's first capability step)")
 args = ap.parse_args()
+# A variant arm (same runbook on a patched NIC build) uses its base arm's camera settings.
+base = next((k for k in sorted(FIRST_ON_CAMERA, key=len, reverse=True) if args.arm == k or args.arm.startswith(k + "-")), None)
+if base is None:
+    ap.error(f"--arm must be one of {sorted(FIRST_ON_CAMERA)} or a variant of one")
 
 env = lib.load_env(args.name)
 vm = lib.VM(env)
@@ -55,7 +59,7 @@ for line in (lib.DEMO.parent / "infra/versions.env").read_text().splitlines():
         vars_.setdefault(k, v)
 sub = lambda t: string.Template(t).safe_substitute(vars_)  # noqa: E731
 
-start = args.start or FIRST_ON_CAMERA[args.arm]
+start = args.start or FIRST_ON_CAMERA[base]
 ids = [s["id"] for s in book["steps"]]
 on_camera = [s for s in book["steps"][ids.index(start):] if s["kind"] != "verify"]
 log(f"on camera: {[s['id'] for s in on_camera]}")
@@ -67,7 +71,7 @@ for s in on_camera:
         vm.run(f'mkdir -p "$(dirname {path})"; cat > {path}', stdin=sub(s["content"]))
         log(f"wrote {s['file']} ({lib.authored_lines(sub(s['content']))} lines) for the editor scene")
 
-if args.arm == "diy-full-ak":
+if base == "diy-full-ak":
     # the runbook's kcadm session (create-realm) must still be valid for the on-camera client step
     vm.run("kc() { kubectl -n keycloak exec sts/keycloak-keycloakx -- /opt/keycloak/bin/kcadm.sh \"$@\" --config /tmp/kcadm.config; }; "
            "pw=$(kubectl -n keycloak get secret keycloak-admin -o jsonpath='{.data.password}' | base64 -d); "
@@ -150,7 +154,7 @@ log(f"runbook steps on camera took {(time.monotonic() - t_first) / 60:.1f} min")
 
 # --- the result: alice signs in through Keycloak, is an administrator ----------
 ca = state / "ca.crt"
-vm.run(f"kubectl -n cert-manager get secret {CA_SECRET[args.arm]} -o jsonpath='{{.data.ca\\.crt}}' | base64 -d > ~/ca.crt")
+vm.run(f"kubectl -n cert-manager get secret {CA_SECRET[base]} -o jsonpath='{{.data.ca\\.crt}}' | base64 -d > ~/ca.crt")
 subprocess.run(vm.ssh_cmd().split() + ["cat ~/ca.crt"], stdout=ca.open("wb"), check=True)
 lib.trust_ca(ca)
 mark("browser: registry console")

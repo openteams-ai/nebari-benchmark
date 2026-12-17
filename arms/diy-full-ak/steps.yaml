@@ -575,6 +575,9 @@ steps:
       metadata:
         name: artifact-keeper
         namespace: argocd
+        annotations:
+          # the chart's HTTPRoute and StatefulSet get API-server defaults; without this Argo CD reports them as drift forever
+          argocd.argoproj.io/compare-options: ServerSideDiff=true
       spec:
         project: default
         source:

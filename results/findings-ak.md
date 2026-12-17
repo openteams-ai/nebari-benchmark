@@ -43,6 +43,14 @@ it the platform wait) ran with three VMs busy on the host and the pack's
 dev.3 build; runs 2 and 3 used dev.4 and the leaner Application in the
 runbook today.
 
+Note (2026-12-17, after the runs): the by-hand Application in
+`arms/diy-full-ak/steps.yaml` now carries Argo CD's per-app
+`ServerSideDiff=true` annotation (two lines, so 63 config lines on a rerun),
+because on a stock Argo CD the upstream chart's HTTPRoute and StatefulSet
+otherwise sit OutOfSync forever (README problem #9). The numbers above were
+measured without it. The Nebari side needs nothing once NIC ships the
+controller-wide setting (NIC #513).
+
 ## What the pack does that the by-hand side writes out
 
 - The Keycloak client: provisioned by the operator (`provisionClient`), its
