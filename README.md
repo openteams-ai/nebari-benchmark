@@ -130,6 +130,7 @@ completes its route list and adds a release workflow):
 |---|---|---|
 | 7 | **Two NebariApps cannot share a hostname** (one listener per app, same hostname = Gateway conflict), and the suggested `routing.tls.enabled=false` routes over plain HTTP. The pack works around it with one NebariApp plus a hand-written HTTPRoute on the app's listener. [Write-up](docs/nebari-operator-one-hostname.md) | nebari-operator |
 | 8 | The operator's group-membership mapper emits **full group paths** (`/team-a`); applications that compare a configured group name verbatim must be given the path. A documentation problem (fixed in the pack) | nebari-operator / pack docs |
+| 9 | **Permanent `OutOfSync` on `gateway-config` and `httproutes`** (every NIC install, with or without a pack; health stays Healthy): the operator adds a TLS listener per NebariApp to the Gateway that Git does not have, and the API server fills in `group`/`kind` defaults on the route `parentRefs`. Cosmetic; needs an `ignoreDifferences` rule and explicit `group`/`kind` in NIC's route manifests. A pack Application shows the same for the same reasons (defaults on its StatefulSet and HTTPRoute, its hook ConfigMap) | NIC |
 
 ## Reproduce
 
