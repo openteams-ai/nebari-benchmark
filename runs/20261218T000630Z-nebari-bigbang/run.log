@@ -1,0 +1,16 @@
+ssh: connect to host 192.168.122.91 port 22: Connection refused
+ssh: connect to host 192.168.122.91 port 22: Connection refused
+== baseline (not counted) on bench-nebari-bigbang-000630 192.168.122.91
+== arm: nebari-bigbang
+[01] verify   bigbang-baseline                            124.2s ok
+[02] command  install-nic                                   2.4s ok
+[03] command  create-deploy-key                             0.3s ok
+[04] ui       create-gitops-repo                            1.3s ok
+[05] command  trust-git-host-key                            0.7s ok
+[06] edit     write-nebari-config                           0.3s ok
+[07] command  nic-deploy                                  607.9s ok
+[08] wait     wait-foundational                             0.6s ok
+[09] ui       create-group-and-users                        0.7s FAILED rc=1
+see /home/geraci/nebari-benchmark/runs/20261218T000630Z-nebari-bigbang/output/09-create-group-and-users.log
+kept VM bench-nebari-bigbang-000630 (192.168.122.91); destroy with: infra/vm.sh destroy bench-nebari-bigbang-000630
+run 20261218T000630Z-nebari-bigbang: fail -> runs/20261218T000630Z-nebari-bigbang

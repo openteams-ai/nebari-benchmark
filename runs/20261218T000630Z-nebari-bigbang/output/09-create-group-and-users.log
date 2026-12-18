@@ -1,0 +1,15 @@
+{"time":"2026-12-18T00:20:01.395604992Z","level":"ERROR","msg":"Command execution failed","error":"unresolved platform outputs: keycloak_admin_password (secret keycloak/keycloak-admin-credentials not found); keycloak_realm_admin_password (secret keycloak/nebari-realm-admin-credentials not found); argocd_admin_password (secret argocd/argocd-initial-admin-secret not found); gateway_address (no services found in namespace \"envoy-gateway-system\" matching \"gateway.envoyproxy.io/owning-gateway-name=nebari-gateway\") (pass --wait if the deployment is still converging)"}
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/lib/python3.12/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)

@@ -1,0 +1,7 @@
+[09] ui       create-group-and-users                       22.2s ok
+[10] command  clone-gitops-repo                             1.3s ok
+[11] edit     write-pack-application                        0.3s ok
+[12] command  commit-pack                                   0.8s ok
+[13] wait     wait-hub                                    419.8s ok
+[14] verify   acceptance-env                                0.6s ok
+[15] verify   bigbang-evidence                              3.2s ok

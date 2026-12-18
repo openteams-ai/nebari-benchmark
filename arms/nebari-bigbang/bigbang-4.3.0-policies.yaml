@@ -1,0 +1,2646 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: add-default-capability-drop
+  annotations:
+    policies.kyverno.io/title: Add Default Capability Drop
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/minversion: 1.17.0
+    policies.kyverno.io/description: This policy mutates all containers in pods to drop `ALL` capabilities by default.
+    policies.bigbang.dev/lifecycle: beta
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+    - apiGroups:
+      - apps
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: prefix
+    expression: 'has(object.spec.jobTemplate) ? "/spec/jobTemplate/spec/template/spec" : (has(object.spec.template) ? "/spec/template/spec" : "/spec")'
+  - name: podSpec
+    expression: 'has(object.spec.jobTemplate) ? object.spec.jobTemplate.spec.template.spec : (has(object.spec.template) ? object.spec.template.spec : object.spec)'
+  mutations:
+  - patchType: JSONPatch
+    jsonPatch:
+      expression: 'variables.podSpec.containers.map(c, !c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == "ALL") ? ( has(c.securityContext) && has(c.securityContext.capabilities) ? JSONPatch{op: "add", path: variables.prefix + "/containers/" + string(variables.podSpec.containers.indexOf(c)) + "/securityContext/capabilities/drop", value: ["ALL"]} : has(c.securityContext) ? JSONPatch{op: "add", path: variables.prefix + "/containers/" + string(variables.podSpec.containers.indexOf(c)) + "/securityContext/capabilities", value: {"drop": ["ALL"]}} : JSONPatch{op: "add", path: variables.prefix + "/containers/" + string(variables.podSpec.containers.indexOf(c)) + "/securityContext", value: {"capabilities": {"drop": ["ALL"]}}} ) : null ).filter(p, p != null)'
+  - patchType: JSONPatch
+    jsonPatch:
+      expression: 'has(variables.podSpec.initContainers) ? (variables.podSpec.initContainers.map(c, !c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == "ALL") ? ( has(c.securityContext) && has(c.securityContext.capabilities) ? JSONPatch{op: "add", path: variables.prefix + "/initContainers/" + string(variables.podSpec.initContainers.indexOf(c)) + "/securityContext/capabilities/drop", value: ["ALL"]} : has(c.securityContext) ? JSONPatch{op: "add", path: variables.prefix + "/initContainers/" + string(variables.podSpec.initContainers.indexOf(c)) + "/securityContext/capabilities", value: {"drop": ["ALL"]}} : JSONPatch{op: "add", path: variables.prefix + "/initContainers/" + string(variables.podSpec.initContainers.indexOf(c)) + "/securityContext", value: {"capabilities": {"drop": ["ALL"]}}} ) : null ).filter(p, p != null)) : []'
+  - patchType: JSONPatch
+    jsonPatch:
+      expression: 'has(variables.podSpec.ephemeralContainers) ? (variables.podSpec.ephemeralContainers.map(c, !c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == "ALL") ? ( has(c.securityContext) && has(c.securityContext.capabilities) ? JSONPatch{op: "add", path: variables.prefix + "/ephemeralContainers/" + string(variables.podSpec.ephemeralContainers.indexOf(c)) + "/securityContext/capabilities/drop", value: ["ALL"]} : has(c.securityContext) ? JSONPatch{op: "add", path: variables.prefix + "/ephemeralContainers/" + string(variables.podSpec.ephemeralContainers.indexOf(c)) + "/securityContext/capabilities", value: {"drop": ["ALL"]}} : JSONPatch{op: "add", path: variables.prefix + "/ephemeralContainers/" + string(variables.podSpec.ephemeralContainers.indexOf(c)) + "/securityContext", value: {"capabilities": {"drop": ["ALL"]}}} ) : null ).filter(p, p != null)) : []'
+---
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: add-default-securitycontext
+  annotations:
+    policies.kyverno.io/title: Add Default securityContext
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/minversion: 1.17.0
+    policies.kyverno.io/description: A Pod securityContext entry defines fields such as the user and group which should be used to run the Pod. Sometimes choosing default values for users rather than blocking is a better alternative to not impede such Pod definitions. This policy will mutate a Pod to set runAsNonRoot, runAsUser, runAsGroup, and fsGroup fields within the Pod securityContext if they are not already set.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  mutations:
+  - patchType: ApplyConfiguration
+    applyConfiguration:
+      expression: "Object{\n  spec: Object.spec{\n    securityContext: Object.spec.securityContext{\n      runAsNonRoot:\n        has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot)\n        ? object.spec.securityContext.runAsNonRoot\n        : true,\n      runAsUser:\n        has(object.spec.securityContext) && has(object.spec.securityContext.runAsUser)\n        ? object.spec.securityContext.runAsUser\n        : 65534,\n      runAsGroup:\n        has(object.spec.securityContext) && has(object.spec.securityContext.runAsGroup)\n        ? object.spec.securityContext.runAsGroup\n        : 65534,\n      fsGroup:\n        has(object.spec.securityContext) && has(object.spec.securityContext.fsGroup)\n        ? object.spec.securityContext.fsGroup\n        : 65534\n    }\n  }\n}"
+---
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: update-automountserviceaccounttokens-default
+  annotations:
+    policies.kyverno.io/title: Disable automountServiceAccountToken on default ServiceAccounts
+    policies.kyverno.io/category: Other, EKS Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: ServiceAccount
+    policies.kyverno.io/minversion: 1.17.0
+    policies.kyverno.io/description: A new ServiceAccount called `default` is created in every Namespace, and Pods that don't name a ServiceAccount get it. This policy disables automounting of the API token on the `default` ServiceAccount as it is created in the configured namespaces.
+    policies.bigbang.dev/lifecycle: beta
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      resources:
+      - serviceaccounts
+      resourceNames:
+      - default
+  matchConditions:
+  - name: scope-to-configured-namespaces
+    expression: object.metadata.namespace in ["istio-system","twistlock","argocd","logging","velero","minio","minio-operator","kyverno-reporter","kyverno","neuvector","kiali","harbor","authservice","anchore","fortify","vault","fluentbit","eck-operator","thanos","mattermost","mattermost-operator","bigbang","flux-system","keycloak","monitoring","gitlab","gitlab-runner","headlamp"]
+  mutations:
+  - patchType: ApplyConfiguration
+    applyConfiguration:
+      expression: "Object{\n  automountServiceAccountToken: false\n}\n"
+---
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: update-automountserviceaccounttokens-default-existing
+  annotations:
+    policies.kyverno.io/title: Disable automountServiceAccountToken on existing default ServiceAccounts
+    policies.kyverno.io/category: Other, EKS Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: ServiceAccount
+    policies.kyverno.io/minversion: 1.17.0
+    policies.kyverno.io/description: Retrofits default ServiceAccounts that already exist in the configured namespaces, disabling automounting of the API token. Complements the admission policy, which handles default ServiceAccounts as they are created.
+    policies.bigbang.dev/lifecycle: beta
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+    mutateExisting:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - serviceaccounts
+      resourceNames:
+      - default
+  targetMatchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values:
+        - istio-system
+        - twistlock
+        - argocd
+        - logging
+        - velero
+        - minio
+        - minio-operator
+        - kyverno-reporter
+        - kyverno
+        - neuvector
+        - kiali
+        - harbor
+        - authservice
+        - anchore
+        - fortify
+        - vault
+        - fluentbit
+        - eck-operator
+        - thanos
+        - mattermost
+        - mattermost-operator
+        - bigbang
+        - flux-system
+        - keycloak
+        - monitoring
+        - gitlab
+        - gitlab-runner
+        - headlamp
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - serviceaccounts
+      resourceNames:
+      - default
+  mutations:
+  - patchType: ApplyConfiguration
+    applyConfiguration:
+      expression: "Object{\n  automountServiceAccountToken: false\n}\n"
+---
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: update-automountserviceaccounttokens-serviceaccounts
+  annotations:
+    policies.kyverno.io/title: Disable automountServiceAccountToken for ServiceAccounts
+    policies.kyverno.io/category: Other, EKS Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: ServiceAccount
+    policies.kyverno.io/minversion: 1.17.0
+    policies.kyverno.io/description: This policy disables automounting Kubernetes API credentials on the configured ServiceAccounts.
+    policies.bigbang.dev/lifecycle: beta
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - serviceaccounts
+  matchConditions:
+  - name: exclude-default-serviceaccount
+    expression: object.metadata.name != "default"
+  - name: scope-to-configured-serviceaccounts
+    expression: '(object.metadata.namespace == "istio-system" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "logging" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "minio-operator" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "minio" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "velero" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "kiali" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "argocd" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "harbor" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "authservice" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "alloy" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "mimir" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "anchore" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "fortify" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "vault" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "fluentbit" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "eck-operator" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "thanos" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "mattermost" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "mattermost-operator" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "keycloak" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "gitlab" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "gitlab-runner" && object.metadata.name.matches("^.*$")) || (object.metadata.namespace == "headlamp" && object.metadata.name.matches("^.*$"))
+
+      '
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  mutations:
+  - patchType: ApplyConfiguration
+    applyConfiguration:
+      expression: "Object{\n  automountServiceAccountToken: false\n}\n"
+---
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: update-automountserviceaccounttokens
+  annotations:
+    policies.kyverno.io/title: Configure Pod automountServiceAccountToken
+    policies.kyverno.io/category: Other, EKS Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/minversion: 1.17.0
+    policies.kyverno.io/description: This policy disables automounting Kubernetes API credentials for configured Pods and re-enables it for listed Pod exceptions which require API access.
+    policies.bigbang.dev/lifecycle: beta
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: scope-to-configured-pods
+    expression: '((object.metadata.namespace == "istio-system" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^istiod-.*$")) || (object.metadata.namespace == "istio-system" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^passthrough-ingressgateway-.*$")) || (object.metadata.namespace == "istio-system" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^public-ingressgateway-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-twistlock-wait-job-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-init-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-volume-upgrade-job$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-defender-ds-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^bb-twistlock-twistlock-upgrade-job-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-twistlock-script-test$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-loki-minio-.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-ek-wait-job-.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-loki-script-test$")) || (object.metadata.namespace == "minio-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^console-.*$")) || (object.metadata.namespace == "minio-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-operator-.*$")) || (object.metadata.namespace == "minio-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^bb-minio-operator-minio-operator-tenant-patch$")) || (object.metadata.namespace == "minio" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-minio-minio-instance-.*$")) || (object.metadata.namespace == "minio" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-minio-wait-job-.*$")) || (object.metadata.namespace == "minio" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-minio-script-test$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-reports-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-admission-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-admission-reports-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-admission-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-background-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-admission-controller-.*$"))
+      || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-cluster-admission-reports-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-cluster-ephemeral-reports-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-update-requests-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-clean-reports-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-cleanup-crds-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-velero-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^node-agent-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-label-namespace-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-backup-restore-test$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-manager-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-scanner-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-cert-upgrader-job-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-controller-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-enforcer-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-updater-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-prometheus-exporter-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-registry-adapter-pod-.*$")) || (object.metadata.namespace == "kiali" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kiali-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-application-controller-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-dex-server-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-upgrade-job-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-server-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-repo-server-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-applicationset-controller-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-notifications-controller-.*$"))
+      || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-script-test$")) || (object.metadata.namespace == "harbor" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^harbor-script-test$")) || (object.metadata.namespace == "authservice" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^authservice-authservice-redis-bb-.*$")) || (object.metadata.namespace == "authservice" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^authservice-haproxy-sso-.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-grafana.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-monitoring-kube-admission-patch.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-monitoring-kube-admission-create.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-monitoring-kube-state-metrics.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-operator.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^prometheus-monitoring-prometheus.*$")) || (object.metadata.namespace == "alloy" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^alloy-.*$")) || (object.metadata.namespace == "mimir" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mimir-mimir-rollout-operator-.*$")) || (object.metadata.namespace == "mimir" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mimir-mimir-minio.*$")) || (object.metadata.namespace == "mimir" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mimir-mimir-script-test.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^anchore-ui-redis-.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^redis-clean-upgrade-.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^anchore-enterprise-anchore-enterprise-.*-upgrade-.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^anchore-enterprise-anchore-enterprise-.*-osaa-migration-job-.*$")) || (object.metadata.namespace == "vault" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^vault-vault-.*$")) || (object.metadata.namespace == "vault" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^vault-vault-agent-injector-.*$")) || (object.metadata.namespace == "vault" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^vault-vault-job-init-.*$")) || (object.metadata.namespace == "fluentbit" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^fluentbit-fluent-bit-.*$")) || (object.metadata.namespace == "fluentbit" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^fluentbit-script-test$")) || (object.metadata.namespace == "eck-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^elastic-operator-.*$")) || (object.metadata.namespace == "thanos" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^thanos-script-test$"))
+      || (object.metadata.namespace == "mattermost" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mattermost-wait-job-.*$")) || (object.metadata.namespace == "mattermost" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mattermost-script-test$")) || (object.metadata.namespace == "mattermost-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mattermost-operator-.*$")) || (object.metadata.namespace == "keycloak" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^keycloak-.*$")) || (object.metadata.namespace == "gitlab" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^gitlab-shared-secrets.*$")) || (object.metadata.namespace == "gitlab" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^gitlab-script-test$")) || (object.metadata.namespace == "gitlab-runner" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^gitlab-runner-.*$")) || (object.metadata.namespace == "headlamp" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^headlamp-.*$"))) || ((object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-ek-es-data.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-ek-es-master.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-ek-kb.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-ek-metrics.*$")) || (object.metadata.namespace == "thanos" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^thanos-query-frontend-.*$")) || (object.metadata.namespace == "thanos" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^thanos-storegateway.*$")) || (object.metadata.namespace == "thanos" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^thanos-query.*$")))
+
+      '
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  mutations:
+  - patchType: ApplyConfiguration
+    applyConfiguration:
+      expression: "Object{\n  spec: Object.spec{\n    automountServiceAccountToken: ((object.metadata.namespace == \"logging\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^logging-ek-es-data.*$\")) || (object.metadata.namespace == \"logging\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^logging-ek-es-master.*$\")) || (object.metadata.namespace == \"logging\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^logging-ek-kb.*$\")) || (object.metadata.namespace == \"logging\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^logging-ek-metrics.*$\")) || (object.metadata.namespace == \"thanos\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^thanos-query-frontend-.*$\")) || (object.metadata.namespace == \"thanos\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^thanos-storegateway.*$\")) || (object.metadata.namespace == \"thanos\" && object.metadata.?name.orValue(object.metadata.?generateName.orValue(\"\")).matches(\"^thanos-query.*$\"))) ? false : true\n  }\n}\n"
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: flux-controllers
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'flux-system' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('notification-controller') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('helm-controller') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('source-controller') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('kustomize-controller')\n))"
+    name: flux-controllers
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: disallow-auto-mount-service-account-token
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: istio-gateway-disallow-nodeport-services
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: (object.metadata.namespace == 'istio-gateway' && object.metadata.name in ["passthrough-ingressgateway","public-ingressgateway"])
+    name: istio-nodeport-gateways
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: disallow-nodeport-services
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: istio-gateway-image
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'istio-gateway' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).contains('-ingressgateway') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).contains('-egressgateway')\n))"
+    name: istio-gateways
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: disallow-image-tags
+  - kind: ValidatingPolicy
+    name: restrict-image-registries
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: monitoring-node-exporter
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: (object.metadata.namespace == 'monitoring' && object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('monitoring-monitoring-prometheus-node-exporter'))
+    name: monitoring-node-exporter
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: restrict-host-path-mount
+  - kind: ValidatingPolicy
+    name: restrict-volume-types
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-add-default-capability-drop
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-cert-upgrader-job') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-scanner-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-prometheus-exporter-pod')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: MutatingPolicy
+    name: add-default-capability-drop
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-add-default-securitycontext
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-cert-upgrader-job')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: MutatingPolicy
+    name: add-default-securitycontext
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-disallow-host-namespaces
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: (object.metadata.namespace == 'neuvector' && object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod'))
+    name: neuvector-enforcer
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: disallow-host-namespaces
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-disallow-privileged-containers
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-scanner-pod')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: disallow-privileged-containers
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-require-drop-all-capabilities
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-cert-upgrader-job') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-scanner-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-prometheus-exporter-pod')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: require-drop-all-capabilities
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-require-non-root-group
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-cert-upgrader-job')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: require-non-root-group
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-require-non-root-user
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: (object.metadata.namespace == 'neuvector' && object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector'))
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: require-non-root-user
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-restrict-host-path-mount
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-cert-upgrader-job') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: restrict-host-path-mount
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-restrict-host-path-write
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: restrict-host-path-write
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: neuvector-restrict-volume-types
+  namespace: kyverno
+  labels:
+    app: kyverno
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kyverno-policies
+    app.kubernetes.io/part-of: kyverno
+    app.kubernetes.io/version: 3.3.4-bb.95
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+spec:
+  matchConditions:
+  - expression: "(object.metadata.namespace == 'neuvector' && (\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-enforcer-pod') ||\n  object.metadata.?name.orValue(object.metadata.?generateName.orValue('')).startsWith('neuvector-controller-pod')\n))"
+    name: neuvector-workloads
+  policyRefs:
+  - kind: ValidatingPolicy
+    name: restrict-volume-types
+---
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: update-automountserviceaccounttokens-exception
+  namespace: kyverno
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  policyRefs:
+  - name: disallow-auto-mount-service-account-token
+    kind: ValidatingPolicy
+  matchConditions:
+  - name: automount-allow-pods
+    expression: (object.metadata.namespace == "istio-system" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^istiod-.*$")) || (object.metadata.namespace == "istio-system" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^passthrough-ingressgateway-.*$")) || (object.metadata.namespace == "istio-system" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^public-ingressgateway-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-twistlock-wait-job-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-init-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-volume-upgrade-job$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-defender-ds-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^bb-twistlock-twistlock-upgrade-job-.*$")) || (object.metadata.namespace == "twistlock" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^twistlock-twistlock-script-test$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-loki-minio-.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-ek-wait-job-.*$")) || (object.metadata.namespace == "logging" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^logging-loki-script-test$")) || (object.metadata.namespace == "minio-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^console-.*$")) || (object.metadata.namespace == "minio-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-operator-.*$")) || (object.metadata.namespace == "minio-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^bb-minio-operator-minio-operator-tenant-patch$")) || (object.metadata.namespace == "minio" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-minio-minio-instance-.*$")) || (object.metadata.namespace == "minio" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-minio-wait-job-.*$")) || (object.metadata.namespace == "minio" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^minio-minio-script-test$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-reports-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-admission-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-admission-reports-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-admission-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-background-controller-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-admission-controller-.*$"))
+      || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-cluster-admission-reports-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-cluster-ephemeral-reports-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-cleanup-update-requests-.*$")) || (object.metadata.namespace == "kyverno" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kyverno-clean-reports-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-cleanup-crds-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-velero-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^node-agent-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-label-namespace-.*$")) || (object.metadata.namespace == "velero" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^velero-backup-restore-test$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-manager-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-scanner-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-cert-upgrader-job-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-controller-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-enforcer-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-updater-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-prometheus-exporter-pod-.*$")) || (object.metadata.namespace == "neuvector" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^neuvector-registry-adapter-pod-.*$")) || (object.metadata.namespace == "kiali" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^kiali-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-application-controller-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-dex-server-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-upgrade-job-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-server-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-repo-server-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-applicationset-controller-.*$")) || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-notifications-controller-.*$"))
+      || (object.metadata.namespace == "argocd" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^argocd-argocd-script-test$")) || (object.metadata.namespace == "harbor" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^harbor-script-test$")) || (object.metadata.namespace == "authservice" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^authservice-authservice-redis-bb-.*$")) || (object.metadata.namespace == "authservice" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^authservice-haproxy-sso-.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-grafana.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-monitoring-kube-admission-patch.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-monitoring-kube-admission-create.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-monitoring-kube-state-metrics.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^monitoring-operator.*$")) || (object.metadata.namespace == "monitoring" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^prometheus-monitoring-prometheus.*$")) || (object.metadata.namespace == "alloy" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^alloy-.*$")) || (object.metadata.namespace == "mimir" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mimir-mimir-rollout-operator-.*$")) || (object.metadata.namespace == "mimir" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mimir-mimir-minio.*$")) || (object.metadata.namespace == "mimir" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mimir-mimir-script-test.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^anchore-ui-redis-.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^redis-clean-upgrade-.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^anchore-enterprise-anchore-enterprise-.*-upgrade-.*$")) || (object.metadata.namespace == "anchore" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^anchore-enterprise-anchore-enterprise-.*-osaa-migration-job-.*$")) || (object.metadata.namespace == "vault" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^vault-vault-.*$")) || (object.metadata.namespace == "vault" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^vault-vault-agent-injector-.*$")) || (object.metadata.namespace == "vault" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^vault-vault-job-init-.*$")) || (object.metadata.namespace == "fluentbit" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^fluentbit-fluent-bit-.*$")) || (object.metadata.namespace == "fluentbit" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^fluentbit-script-test$")) || (object.metadata.namespace == "eck-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^elastic-operator-.*$")) || (object.metadata.namespace == "thanos" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^thanos-script-test$"))
+      || (object.metadata.namespace == "mattermost" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mattermost-wait-job-.*$")) || (object.metadata.namespace == "mattermost" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mattermost-script-test$")) || (object.metadata.namespace == "mattermost-operator" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^mattermost-operator-.*$")) || (object.metadata.namespace == "keycloak" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^keycloak-.*$")) || (object.metadata.namespace == "gitlab" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^gitlab-shared-secrets.*$")) || (object.metadata.namespace == "gitlab" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^gitlab-script-test$")) || (object.metadata.namespace == "gitlab-runner" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^gitlab-runner-.*$")) || (object.metadata.namespace == "headlamp" && object.metadata.?name.orValue(object.metadata.?generateName.orValue("")).matches("^headlamp-.*$"))
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: block-ephemeral-containers
+  annotations:
+    policies.kyverno.io/title: Block Ephemeral Containers
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Ephemeral containers, enabled by default in Kubernetes 1.23, allow users to use the `kubectl debug` functionality and attach a temporary container to an existing Pod. This may potentially be used to gain access to unauthorized information executing inside one or more containers in that Pod. This policy blocks the use of ephemeral containers.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: '!object.spec.?ephemeralContainers.hasValue() || object.spec.ephemeralContainers.size() == 0'
+    message: Ephemeral (debug) containers are not permitted.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-auto-mount-service-account-token
+  annotations:
+    policies.kyverno.io/title: Disallow AutoMount Service Account Tokens
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Automouting of Kubernetes API credentials is not ideal in all circumstances. This policy finds Pods and Service Accounts that automount kubernetes api credentials.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?automountServiceAccountToken.orValue(false) == false
+    message: Automount Kubernetes API Credentials is explicitly turned on. The field spec.automountServiceAccountToken must be undefined or set to false.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-auto-mount-service-account-token-serviceaccounts
+  annotations:
+    policies.kyverno.io/title: Disallow AutoMount Service Account Tokens (ServiceAccounts)
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: ServiceAccount
+    policies.kyverno.io/description: Automouting of Kubernetes API credentials is not ideal in all circumstances. This policy finds Pods and Service Accounts that automount kubernetes api credentials.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - serviceaccounts
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: has(object.automountServiceAccountToken) && object.automountServiceAccountToken == false
+    message: Automount Kubernetes API Credentials isn't turned off. The field automountServiceAccountToken must be set to false.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-deprecated-apis
+  annotations:
+    policies.kyverno.io/title: Disallow Deprecated APIs
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: low
+    policies.kyverno.io/subject: Kubernetes APIs
+    policies.kyverno.io/description: Kubernetes APIs are sometimes deprecated and removed after a few releases. As a best practice, older API versions should be replaced with newer versions. This policy validates for APIs that are deprecated or scheduled for removal. Note that checking for some of these resources may require modifying the Kyverno ConfigMap to remove filters.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - admissionregistration.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - validatingwebhookconfigurations
+      - mutatingwebhookconfigurations
+    - apiGroups:
+      - apiextensions.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - customresourcedefinitions
+    - apiGroups:
+      - apiregistration.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - apiservices
+    - apiGroups:
+      - authentication.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - tokenreviews
+    - apiGroups:
+      - authorization.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - subjectaccessreviews
+      - localsubjectaccessreviews
+      - selfsubjectaccessreviews
+    - apiGroups:
+      - autoscaling
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - horizontalpodautoscalers
+    - apiGroups:
+      - batch
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - cronjobs
+    - apiGroups:
+      - certificates.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - certificatesigningrequests
+    - apiGroups:
+      - coordination.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - leases
+    - apiGroups:
+      - discovery.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - endpointslices
+    - apiGroups:
+      - events.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - events
+    - apiGroups:
+      - flowcontrol.apiserver.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - flowschemas
+      - prioritylevelconfigurations
+    - apiGroups:
+      - networking.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - ingresses
+      - ingressclasses
+    - apiGroups:
+      - node.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - runtimeclasses
+    - apiGroups:
+      - policy
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - poddisruptionbudgets
+    - apiGroups:
+      - rbac.authorization.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - clusterroles
+      - clusterrolebindings
+      - roles
+      - rolebindings
+    - apiGroups:
+      - scheduling.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - priorityclasses
+    - apiGroups:
+      - storage.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - csidrivers
+      - csinodes
+      - storageclasses
+      - volumeattachments
+      - csistoragecapacities
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: gvk
+    expression: object.apiVersion + '/' + object.kind
+  validations:
+  - expression: '!(variables.gvk in [''admissionregistration.k8s.io/v1beta1/ValidatingWebhookConfiguration'', ''admissionregistration.k8s.io/v1beta1/MutatingWebhookConfiguration'', ''apiextensions.k8s.io/v1beta1/CustomResourceDefinition'', ''apiregistration.k8s.io/v1beta1/APIService'', ''authentication.k8s.io/v1beta1/TokenReview'', ''authorization.k8s.io/v1beta1/SubjectAccessReview'', ''authorization.k8s.io/v1beta1/LocalSubjectAccessReview'', ''authorization.k8s.io/v1beta1/SelfSubjectAccessReview'', ''certificates.k8s.io/v1beta1/CertificateSigningRequest'', ''coordination.k8s.io/v1beta1/Lease'', ''networking.k8s.io/v1beta1/Ingress'', ''networking.k8s.io/v1beta1/IngressClass'', ''rbac.authorization.k8s.io/v1beta1/ClusterRole'', ''rbac.authorization.k8s.io/v1beta1/ClusterRoleBinding'', ''rbac.authorization.k8s.io/v1beta1/Role'', ''rbac.authorization.k8s.io/v1beta1/RoleBinding'', ''scheduling.k8s.io/v1beta1/PriorityClass'', ''storage.k8s.io/v1beta1/CSIDriver'', ''storage.k8s.io/v1beta1/CSINode'', ''storage.k8s.io/v1beta1/StorageClass'', ''storage.k8s.io/v1beta1/VolumeAttachment''])'
+    messageExpression: 'variables.gvk + '' is deprecated and will be removed in v1.22. See: https://kubernetes.io/docs/reference/using-api/deprecation-guide/'''
+  - expression: '!(variables.gvk in [''batch/v1beta1/CronJob'', ''discovery.k8s.io/v1beta1/EndpointSlice'', ''events.k8s.io/v1beta1/Event'', ''autoscaling/v2beta1/HorizontalPodAutoscaler'', ''policy/v1beta1/PodDisruptionBudget'', ''node.k8s.io/v1beta1/RuntimeClass''])'
+    messageExpression: 'variables.gvk + '' is deprecated and will be removed in v1.25. See: https://kubernetes.io/docs/reference/using-api/deprecation-guide/'''
+  - expression: '!(variables.gvk in [''flowcontrol.apiserver.k8s.io/v1beta1/FlowSchema'', ''flowcontrol.apiserver.k8s.io/v1beta1/PriorityLevelConfiguration'', ''autoscaling/v2beta2/HorizontalPodAutoscaler''])'
+    messageExpression: 'variables.gvk + '' is deprecated and will be removed in v1.26. See: https://kubernetes.io/docs/reference/using-api/deprecation-guide/'''
+  - expression: '!(variables.gvk in [''storage.k8s.io/v1beta1/CSIStorageCapacity''])'
+    messageExpression: 'variables.gvk + '' is deprecated and will be removed in v1.27. See: https://kubernetes.io/docs/reference/using-api/deprecation-guide/'''
+  - expression: '!(variables.gvk in [''flowcontrol.apiserver.k8s.io/v1beta2/FlowSchema'', ''flowcontrol.apiserver.k8s.io/v1beta2/PriorityLevelConfiguration''])'
+    messageExpression: 'variables.gvk + '' is deprecated and will be removed in v1.29. See: https://kubernetes.io/docs/reference/using-api/deprecation-guide/'''
+  - expression: '!(variables.gvk in [''flowcontrol.apiserver.k8s.io/v1beta3/FlowSchema'', ''flowcontrol.apiserver.k8s.io/v1beta3/PriorityLevelConfiguration''])'
+    messageExpression: 'variables.gvk + '' is deprecated and will be removed in v1.32. See: https://kubernetes.io/docs/reference/using-api/deprecation-guide/'''
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-namespaces
+  annotations:
+    policies.kyverno.io/title: Disallow Host Namespaces
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Host namespaces (Process ID namespace, Inter-Process Communication namespace, and network namespace) allow access to shared information and can be used to elevate privileges. Pods should not be allowed access to host namespaces. This policy ensures fields which make use of these host namespaces are set to `false`.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?hostPID.orValue(false) == false && object.spec.?hostIPC.orValue(false) == false && object.spec.?hostNetwork.orValue(false) == false
+    message: Sharing the host namespaces is disallowed. The fields spec.hostNetwork, spec.hostIPC, and spec.hostPID must not be set to true.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-image-tags
+  annotations:
+    policies.kyverno.io/title: Disallow Image Tags
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Mutable tags, like 'latest', can lead to unexpected errors if the image changes. A best practice is to use an immutable tag that maps to a specific version of an application Pod. This policy validates that the image specifies a tag and that it is not in the list of disallowed tags.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: disallowedTags
+    expression: '["latest"]'
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: variables.allContainers.all(c, c.image.contains(':'))
+    message: Images without tags are mutable and not allowed.
+  - expression: variables.allContainers.all(c, variables.disallowedTags.all(t, !c.image.endsWith(':' + t)))
+    message: Using a mutable image tag e.g. 'latest' is not allowed.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-istio-injection-bypass
+  annotations:
+    policies.kyverno.io/title: Disallow Istio Injection Bypass
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: low
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: 'The Istio service mesh encrypts traffic through a sidecar proxy or, in ambient mode, through ztunnel. Unless an application is managing its own encrypted traffic, Istio should be used. This policy validates that pods do not opt themselves out of either mode: sidecar.istio.io/inject cannot be false, and istio.io/dataplane-mode cannot be none.'
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system","istio-system","istio-gateway"])'
+  variables:
+  - name: labels
+    expression: object.metadata.?labels.orValue({})
+  - name: annotations
+    expression: object.metadata.?annotations.orValue({})
+  validations:
+  - expression: '!variables.labels.exists(k, k == ''sidecar.istio.io/inject'' && variables.labels[k] == ''false'') && !variables.annotations.exists(k, k == ''sidecar.istio.io/inject'' && variables.annotations[k] == ''false'')'
+    message: The sidecar.istio.io/inject label or annotation cannot be false.
+  - expression: '!variables.labels.exists(k, k == ''istio.io/dataplane-mode'' && variables.labels[k] == ''none'')'
+    message: The istio.io/dataplane-mode label cannot be none. That opts the Pod out of the ambient mesh.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-namespaces
+  annotations:
+    policies.kyverno.io/title: Disallow Default Namespace
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: low
+    policies.kyverno.io/subject: Pod, Deployment, StatefulSet, DaemonSet, Jobs, CronJobs
+    policies.kyverno.io/description: Kubernetes Namespaces are an optional feature that provide a way to segment and isolate cluster resources across multiple applications and users. As a best practice, workloads should be isolated with Namespaces. Namespaces should be required and the default (empty) Namespace should not be used. This policy validates that resources specify a Namespace name other than `default`.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+      - jobs
+      - cronjobs
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: disallowed
+    expression: '["bigbang","default"]'
+  validations:
+  - expression: '!(request.namespace in variables.disallowed)'
+    message: The namespace used for this resource is not allowed.
+  - expression: request.namespace != ''
+    message: A namespace is required.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-nodeport-services
+  annotations:
+    policies.kyverno.io/title: Disallow NodePort Services
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Service
+    policies.kyverno.io/description: A Kubernetes Service of type NodePort uses a host port to receive traffic from any source. A NetworkPolicy cannot be used to control traffic to host ports. Although NodePort Services can be useful, their use must be limited to Services with additional upstream security checks. This policy validates that any new Services do not use the `NodePort` type.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - services
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?type.orValue('ClusterIP') != 'NodePort'
+    message: Services of type NodePort are not allowed.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privilege-escalation
+  annotations:
+    policies.kyverno.io/title: Disallow Privilege Escalation
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Privilege escalation, such as via set-user-ID or set-group-ID file mode, should not be allowed. This policy ensures the `allowPrivilegeEscalation` field is either undefined or set to `false`.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: variables.allContainers.all(container, container.?securityContext.?allowPrivilegeEscalation.orValue(false) == false)
+    message: Privilege escalation is disallowed. All containers must leave securityContext.allowPrivilegeEscalation undefined or set it to `false`.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privileged-containers
+  annotations:
+    policies.kyverno.io/title: Disallow Privileged Containers
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Privileged mode disables most security mechanisms and must not be allowed. This policy ensures Pods do not call for privileged mode.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: variables.allContainers.all(container, container.?securityContext.?privileged.orValue(false) == false)
+    message: Privileged mode is disallowed. All containers must set the securityContext.privileged field to `false` or unset the field.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-selinux-options
+  annotations:
+    policies.kyverno.io/title: Disallow SELinux Options
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: SELinux options can be used to escalate privileges. This policy ensures that the `seLinuxOptions` specified are not used.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: '!object.spec.?securityContext.?seLinuxOptions.?user.hasValue() && variables.allContainers.all(c, !c.?securityContext.?seLinuxOptions.?user.hasValue())'
+    message: Setting SELinux user is not allowed. The fields spec.securityContext.seLinuxOptions.user, spec.containers[*].securityContext.seLinuxOptions.user, spec.initContainers[*].securityContext.seLinuxOptions.user, and spec.ephemeralContainers[*].securityContext.seLinuxOptions.user must be undefined.
+  - expression: '!object.spec.?securityContext.?seLinuxOptions.?role.hasValue() && variables.allContainers.all(c, !c.?securityContext.?seLinuxOptions.?role.hasValue())'
+    message: Setting SELinux role is not allowed. The fields spec.securityContext.seLinuxOptions.role, spec.containers[*].securityContext.seLinuxOptions.role, spec.initContainers[*].securityContext.seLinuxOptions.role, and spec.ephemeralContainers[*].securityContext.seLinuxOptions.role must be undefined.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-drop-all-capabilities
+  annotations:
+    policies.kyverno.io/title: Drop All Capabilities
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: 'Capabilities permit privileged actions without giving full root access. All capabilities should be dropped from a Pod, with only those required added back. This policy ensures that all containers explicitly specify `drop: ["ALL"]`.'
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: "variables.allContainers.all(c,\n  c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d == 'ALL'))"
+    message: Containers must drop all Linux capabilities by setting the fields spec.containers[*].securityContext.capabilities.drop, spec.initContainers[*].securityContext.capabilities.drop, and spec.ephemeralContainers[*].securityContext.capabilities.drop to `ALL`.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-istio-on-namespaces
+  annotations:
+    policies.kyverno.io/title: Require Istio on Namespace
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Namespace
+    policies.kyverno.io/description: 'The Istio service mesh encrypts traffic using either a sidecar proxy or ambient mode. Unless an application is managing its own encrypted traffic, Istio should be used. This policy validates that namespaces have either `istio-injection: enabled` (sidecar mode) or `istio.io/dataplane-mode: ambient` (ambient mode) label.'
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - namespaces
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(object.metadata.name in ["kube-system","kube-node-lease","kube-public","bigbang","default","flux-system","istio-system","istio-gateway"])'
+  variables:
+  - name: labels
+    expression: object.metadata.?labels.orValue({})
+  validations:
+  - expression: variables.labels.exists(k, k == 'istio-injection' && variables.labels[k] == 'enabled') || variables.labels.exists(k, k == 'istio.io/dataplane-mode' && variables.labels[k] == 'ambient')
+    message: 'Namespaces must have either `istio-injection: enabled` or `istio.io/dataplane-mode: ambient` label.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-labels
+  annotations:
+    policies.kyverno.io/title: Require Labels
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: low
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: A common set of labels on resources allows tools to work interoperably, describing objects in a common manner that all tools can understand and query.  This policy requires the use of labels and values contained in the specified list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Audit
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: labels
+    expression: object.metadata.?labels.orValue({})
+  validations:
+  - expression: variables.labels.exists(k, k.matches('^app.kubernetes.io/name$') && variables.labels[k] != '')
+    message: A label with key matching pattern 'app.kubernetes.io/name' and a non-empty value is required.
+  - expression: variables.labels.exists(k, k.matches('^app.kubernetes.io/version$') && variables.labels[k] != '')
+    message: A label with key matching pattern 'app.kubernetes.io/version' and a non-empty value is required.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-non-root-group
+  annotations:
+    policies.kyverno.io/title: Require Non-root Group
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Following the least privilege principle, access to the root group ID should be forbidden in containers. This policy ensures containers are running with groups > 0.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: (object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])).filter(c, !(c.name in ["istio-init"]))
+  - name: podRunAsGroup
+    expression: object.spec.?securityContext.?runAsGroup.orValue(0)
+  validations:
+  - expression: "variables.allContainers.all(c,\n  c.?securityContext.?runAsGroup.orValue(variables.podRunAsGroup) > 0)"
+    message: runAsGroup must be set to an id > 0 in either spec.securityContext.runAsGroup or spec.containers[*].securityContext.runAsGroup (and similar for initContainers and ephemeralContainers).
+  - expression: object.spec.?securityContext.?fsGroup.orValue(1) > 0
+    message: fsGroup must be empty or set to an id > 0 in spec.securityContext.
+  - expression: object.spec.?securityContext.?supplementalGroups.orValue([]).all(g, g > 0)
+    message: Supplemental group ids must be empty or > 0 in spec.securityContext.supplementalGroups[*].
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-non-root-user
+  annotations:
+    policies.kyverno.io/title: Require Non-root User
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Following the least privilege principle, containers should not be run as root. This policy ensures containers either have `runAsNonRoot` set to `true` or `runAsUser` > 0.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: (object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])).filter(c, !(c.name in ["istio-init"]))
+  - name: podRunAsNonRoot
+    expression: object.spec.?securityContext.?runAsNonRoot.orValue(false)
+  - name: podRunAsUser
+    expression: object.spec.?securityContext.?runAsUser.orValue(0)
+  validations:
+  - expression: "variables.allContainers.all(c,\n  c.?securityContext.?runAsNonRoot.orValue(variables.podRunAsNonRoot) == true ||\n  c.?securityContext.?runAsUser.orValue(variables.podRunAsUser) > 0)"
+    message: Either `runAsNonRoot` must be set to true or `runAsUser` must be > 0 in spec.securityContext or (spec.containers[*].securityContext, spec.initContainers[*].securityContext, and spec.ephemeralContainers[*].securityContext).
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-apparmor
+  annotations:
+    policies.kyverno.io/title: Restrict AppArmor Profile
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: On hosts using Debian Linux distros, AppArmor is used as an access control framework. AppArmor uses the 'runtime/default' profile by default. This policy ensures Pods do not override the AppArmor profile with values outside of the allowed list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: annotations
+    expression: object.metadata.?annotations.orValue({})
+  - name: allowedProfiles
+    expression: '["^runtime/default$","^localhost/.*$"]'
+  validations:
+  - expression: "variables.annotations.all(k,\n  !k.matches('^container\\\\.apparmor\\\\.security\\\\.beta\\\\.kubernetes\\\\.io/.*$') ||\n  variables.allowedProfiles.exists(p, variables.annotations[k].matches(p)))"
+    message: 'The AppArmor annotation container.apparmor.security.beta.kubernetes.io/* must not be defined, or must be set to a profile on the approved list: runtime/default, localhost/*.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-capabilities
+  annotations:
+    policies.kyverno.io/title: Restrict Capabilities
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Adding capabilities is a way for containers in a Pod to request higher levels of ability than those with which they may be provisioned. Many capabilities allow system-level control and should be prevented. This policy checks ephemeralContainers, initContainers, and containers to ensure the only capabilities that are added are those in the allowed list (.values.policies.restrict-capabilities.parameters.allow).
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allowedCapabilities
+    expression: '["NET_BIND_SERVICE","NET_ADMIN","NET_RAW"]'
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: "variables.allContainers.all(c,\n  c.?securityContext.?capabilities.?add.orValue([]).all(cap,\n    cap in variables.allowedCapabilities))"
+    message: 'Containers may only add capabilities from the allowed list: NET_BIND_SERVICE, NET_ADMIN, NET_RAW. Disallowed additions in spec.containers[*].securityContext.capabilities.add, spec.initContainers[*].securityContext.capabilities.add, or spec.ephemeralContainers[*].securityContext.capabilities.add will be rejected.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-external-ips
+  annotations:
+    policies.kyverno.io/title: Restrict External IPs (CVE-2020-8554)
+    policies.kyverno.io/category: Vulnerability
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Service
+    policies.kyverno.io/description: Service externalIPs can be used for a MITM attack (CVE-2020-8554). This policy restricts externalIPs to a specified allow-list of RE2 regex patterns.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - services
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: '!object.spec.?externalIPs.hasValue() || object.spec.externalIPs.size() == 0'
+    message: No externalIPs are allowed.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-external-names
+  annotations:
+    policies.kyverno.io/title: Restrict External Names (CVE-2020-8554)
+    policies.kyverno.io/category: Vulnerability
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Service
+    policies.kyverno.io/description: Service external names can be used for a MITM attack (CVE-2020-8554). External names can be used by an attacker to point back to localhost or internal IP addresses for exploitation. This policy restricts services using external names to a specified allow-list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - services
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?type.orValue('ClusterIP') != 'ExternalName'
+    message: No external names are allowed.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-host-path-mount-pv
+  annotations:
+    policies.kyverno.io/title: Restrict hostPath Volume Mountable Paths
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: PersistentVolume
+    policies.kyverno.io/description: PersistentVolumes that use hostPath consume the underlying node's file system. If hostPath volumes are not universally disabled, they should be restricted to only specific host paths to prevent access to sensitive information. This policy ensures that PersistentVolume spec.hostPath.path values are in the allowed list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - persistentvolumes
+  variables:
+  - name: allowedPathPatterns
+    expression: '[]'
+  validations:
+  - expression: "!object.spec.?hostPath.hasValue() || variables.allowedPathPatterns.exists(pattern,\n  object.spec.hostPath.path.matches(pattern))"
+    message: 'PersistentVolume spec.hostPath.path is restricted to the allowed list: [].'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-host-path-mount
+  annotations:
+    policies.kyverno.io/title: Restrict hostPath Volume Mountable Paths
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: hostPath volumes consume the underlying node's file system. If hostPath volumes are not universally disabled, they should be restricted to specific host paths to prevent access to sensitive information. This policy ensures that hostPath volume paths are in the allowed list. It is strongly recommended to pair this policy with another to require readOnly on hostPath volumes.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?volumes.orValue([]).all(v, !has(v.hostPath))
+    message: spec.volumes[*].hostPath is not permitted (no host paths are allowed).
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-host-path-write
+  annotations:
+    policies.kyverno.io/title: Restrict hostPath Volume Writable Paths
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: hostPath volumes consume the underlying node's file system. If hostPath volumes are not universally disabled, they should be required to be read-only. Pods which are allowed to mount hostPath volumes in read/write mode pose a security risk even if confined to a "safe" file system on the host and may escape those confines (see https://blog.aquasec.com/kubernetes-security-pod-escape-log-mounts). This policy checks containers for hostPath volumes and validates they are explicitly mounted in readOnly mode.  It is strongly recommended to pair this policy with another to restrict the path of hostPath volumes to a known list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allowed
+    expression: ''''''
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: "object.spec.?volumes.orValue([]).all(v,\n  !has(v.hostPath) ||\n  (variables.allowed != '' && v.hostPath.path.matches(variables.allowed)) ||\n  variables.allContainers.all(c,\n    c.?volumeMounts.orValue([]).all(m,\n      m.name != v.name || m.?readOnly.orValue(false))))"
+    message: 'hostPath volumes must be mounted as readOnly. Every volumeMount across spec.containers, spec.initContainers, and spec.ephemeralContainers that references a hostPath volume must set readOnly: true.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-host-ports
+  annotations:
+    policies.kyverno.io/title: Restrict Host Ports
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Access to host ports allows potential snooping of network traffic and should not be allowed, or at minimum restricted to a known list. This policy ensures only approved ports are defined in container's `hostPort` field.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allowRanges
+    expression: '[]'
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: "variables.allContainers.all(c,\n  c.?ports.orValue([]).all(p, !has(p.hostPort)))"
+    message: Setting hostPort is not allowed (no host ports are permitted). The fields spec.containers[*].ports[*].hostPort, spec.initContainers[*].ports[*].hostPort, and spec.ephemeralContainers[*].ports[*].hostPort must be undefined.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Best Practices (Security)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Images from unknown, public registries can be of dubious quality and may not be scanned and secured, representing a high degree of risk. Requiring use of known, approved registries helps reduce threat exposure by ensuring image pulls only come from them. This policy validates that all images originate from a registry in the approved list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allowedRegistries
+    expression: '["registry1.dso.mil","registry.dso.mil","quay.io/","ghcr.io/","docker.io/","registry-1.docker.io/","ecr-public.aws.com/","registry.k8s.io/","busybox","otel/","bitnami/"]'
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: variables.allContainers.all(c, variables.allowedRegistries.exists(p, c.image.startsWith(p)))
+    message: Container images must come from one of the approved registries.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-proc-mount
+  annotations:
+    policies.kyverno.io/title: Restrict Proc Mount
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: The default /proc masks are set up to reduce the attack surface. This policy ensures nothing but the specified procMount can be used.  By default only "Default" is allowed.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: "variables.allContainers.all(c,\n  !c.?securityContext.?procMount.hasValue() ||\n  c.securityContext.procMount == \"Default\")"
+    message: The fields spec.containers[*].securityContext.procMount, spec.initContainers[*].securityContext.procMount, and spec.ephemeralContainers[*].securityContext.procMount must be `Default`.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-seccomp
+  annotations:
+    policies.kyverno.io/title: Restrict Seccomp
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: The SecComp profile should not be explicitly set to Unconfined. This policy, requiring Kubernetes v1.19 or later, ensures that the `seccompProfile.Type` is undefined or restricted to the values in the allowed list.  By default, this is `RuntimeDefault` or `Localhost`.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: "(\n  !object.spec.?securityContext.?seccompProfile.?type.hasValue() || object.spec.securityContext.seccompProfile.type == \"Localhost\" || object.spec.securityContext.seccompProfile.type == \"RuntimeDefault\"\n)\n&&\nvariables.allContainers.all(c, !c.?securityContext.?seccompProfile.?type.hasValue() || c.securityContext.seccompProfile.type == \"Localhost\" || c.securityContext.seccompProfile.type == \"RuntimeDefault\"\n)\n"
+    message: The fields spec.securityContext.seccompProfile.type, spec.containers[*].securityContext.seccompProfile.type, spec.initContainers[*].securityContext.seccompProfile.type, and spec.ephemeralContainers[*].securityContext.seccompProfile.type must be `Localhost` or `RuntimeDefault`.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-selinux-type
+  annotations:
+    policies.kyverno.io/title: Restrict SELinux Type
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: SELinux options can be used to escalate privileges. This policy ensures that the `seLinuxOptions` type field is undefined or restricted to the allowed list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  variables:
+  - name: allowedTypes
+    expression: '["container_t","container_init_t","container_kvm_t"]'
+  - name: allContainers
+    expression: object.spec.containers + object.spec.?initContainers.orValue([]) + object.spec.?ephemeralContainers.orValue([])
+  validations:
+  - expression: '!object.spec.?securityContext.?seLinuxOptions.?type.hasValue() || object.spec.securityContext.seLinuxOptions.type in variables.allowedTypes'
+    message: 'Setting SELinux type is restricted. The value from spec.securityContext.seLinuxOptions.type must be undefined or in the allowed list: container_t, container_init_t, container_kvm_t.'
+  - expression: "variables.allContainers.all(c,\n  !c.?securityContext.?seLinuxOptions.?type.hasValue() ||\n  c.securityContext.seLinuxOptions.type in variables.allowedTypes)"
+    message: 'Setting SELinux type is restricted. The values from spec.containers[*].securityContext.seLinuxOptions.type, spec.initContainers[*].securityContext.seLinuxOptions.type, and spec.ephemeralContainers[*].securityContext.seLinuxOptions.type must be undefined or in the allowed list: container_t, container_init_t, container_kvm_t.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-sysctls
+  annotations:
+    policies.kyverno.io/title: Restrict Sysctls
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Sysctl can disable security mechanisms or affect all containers on a host, and should be restricted to an allowed "safe" subset. A sysctl is considered safe if it is namespaced and is isolated from other Pods and processes on the same Node.  This policy ensures that all sysctls are in the allowed list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?securityContext.?sysctls.orValue([]).all(s, s.name.matches('^(kernel\\.shm_rmid_forced|net\\.ipv4\\.ip_local_port_range|net\\.ipv4\\.ip_unprivileged_port_start|net\\.ipv4\\.tcp_syncookies|net\\.ipv4\\.ping_group_range|net\\.ipv4\\.ip_local_reserved_ports|net\\.ipv4\\.tcp_keepalive_time|net\\.ipv4\\.tcp_fin_timeout|net\\.ipv4\\.tcp_keepalive_intvl|net\\.ipv4\\.tcp_keepalive_probes)$'))
+    message: 'spec.securityContext.sysctls[*].name must match one of: kernel\.shm_rmid_forced, net\.ipv4\.ip_local_port_range, net\.ipv4\.ip_unprivileged_port_start, net\.ipv4\.tcp_syncookies, net\.ipv4\.ping_group_range, net\.ipv4\.ip_local_reserved_ports, net\.ipv4\.tcp_keepalive_time, net\.ipv4\.tcp_fin_timeout, net\.ipv4\.tcp_keepalive_intvl, net\.ipv4\.tcp_keepalive_probes.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-volume-types
+  annotations:
+    policies.kyverno.io/title: Restrict Volume Types
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: Volume types, beyond the core set, should be restricted to limit exposure to potential vulnerabilities in Container Storage Interface (CSI) drivers.  In addition, HostPath volumes should not be allowed because host directories could be exploited to access shared data or escalate privileges.  This policy restricts use of volume types to the allowed list.
+    policies.bigbang.dev/lifecycle: beta
+    policies.bigbang.dev/origin: https://repo1.dso.mil/big-bang/product/packages/kyverno-policies
+  labels:
+    app.kubernetes.io/name: kyverno-policies
+    helm.sh/chart: kyverno-policies-3.3.4-bb.95
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/instance: kyverno-policies
+    app.kubernetes.io/version: 3.3.4-bb.95
+    app.kubernetes.io/component: policy
+    app.kubernetes.io/part-of: kyverno
+    app: kyverno
+spec:
+  validationActions:
+  - Deny
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  autogen:
+    podControllers:
+      controllers:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ''
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - pods
+  matchConditions:
+  - name: exclude-namespaces
+    expression: '!(request.?namespace.orValue('''') in ["kube-system"])'
+  validations:
+  - expression: object.spec.?volumes.orValue([]).all(v, has(v.configMap) || has(v.csi) || has(v.downwardAPI) || has(v.emptyDir) || has(v.ephemeral) || has(v.persistentVolumeClaim) || has(v.projected) || has(v.secret))
+    message: 'spec.volumes[*] type must be one of: configMap, csi, downwardAPI, emptyDir, ephemeral, persistentVolumeClaim, projected, secret.'

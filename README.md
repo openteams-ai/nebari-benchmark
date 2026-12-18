@@ -132,6 +132,33 @@ completes its route list and adds a release workflow):
 | 8 | The operator's group-membership mapper emits **full group paths** (`/team-a`); applications that compare a configured group name verbatim must be given the path. A documentation problem (fixed in the pack) | nebari-operator / pack docs |
 | 9 | **Permanent `OutOfSync` on `gateway-config` and `httproutes`** (every NIC install, with or without a pack; health stays Healthy): the operator adds a TLS listener per NebariApp to the Gateway that Git does not have, and the API server fills in `group`/`kind` defaults on the route `parentRefs`. Cosmetic. Fix: Argo CD's server-side diff (`controller.diff.server.side=true`), which sees both defaults and field ownership: verified on a fresh install (0 OutOfSync rows, 15 apps), NIC issue [#513](https://github.com/nebari-dev/nebari-infrastructure-core/issues/513), change prepared as ADR-0025. A pack Application shows the same for the same reasons (defaults on its StatefulSet and HTTPRoute); per-app, the annotation `argocd.argoproj.io/compare-options: ServerSideDiff=true` does the same | NIC |
 
+## Third test: does Nebari run on Big Bang? (2026-12-18)
+
+Brandon asked whether Nebari runs on [Big Bang](https://repo1.dso.mil/big-bang/bigbang),
+the DoD Platform One baseline. Big Bang's images are Iron Bank only
+(registry1.dso.mil, account needed), so the arm `arms/nebari-bigbang` puts
+Big Bang 4.3.0's *control surface* on a fresh VM from the upstream projects
+at the versions Big Bang pins: its full Kyverno policy set rendered from the
+umbrella chart (31 validating, 6 mutating, Enforce), its cert-manager v1.21.3
+and its Gateway API v1.7.0 CRDs. Istio, Flux and the observability stack are
+not there. One overlay any non-Iron-Bank workload needs was added up front:
+Nebari's registries on the image allow list.
+
+**Verdict: not out of the box; six concrete changes, none architectural, and
+the end state was reached on the test cluster** (platform, SSO, the pack,
+group-gated login, a running notebook, all under the policies in Enforce
+mode). What bit, in order: Big Bang's zero-trust service-account policy
+reserves the `argocd`, `keycloak` and `monitoring` namespaces and starves
+NIC's Argo CD install hook of an API token (`nic deploy` then exits 0 with
+no Argo CD; NIC bug); the landing page's `:latest` images; the OpenTelemetry
+agent's hostPort; NIC's Keycloak realm Job with no securityContext (mutated
+to uid 65534, so `kcadm` never logs in); two cert-managers in one namespace
+(Argo CD silently downgraded Big Bang's); and the user notebook's privileged
+cloud-metadata init container from Zero-to-JupyterHub (one pack value turns
+it off). Full write-up with the per-owner change list:
+[`results/findings-bigbang.md`](results/findings-bigbang.md); run evidence in
+`runs/20261218T000630Z-nebari-bigbang/` (`resume2/`, `resume3/`).
+
 ## Reproduce
 
 Needs a Linux host with KVM and libvirt (`virt-install`, `qemu-img`,
@@ -162,7 +189,7 @@ host in `meta.json`.
 
 - Timed human run per arm, for engineer hands-on time.
 - Review of the by-hand runbooks by an engineer outside the Nebari team.
-- Profile why Nebari's rollout is slower (Argo CD sync timing). Experimental arms that install a locally built NIC: `arms/nebari-fixed` (v0.19.0 + fix), `arms/nebari-main`, `arms/nebari-main-fixed`, `arms/nebari-pr827` (main + the reviewed PR); not part of the headline table. Demo arms `arms/nebari-fixed2` and `arms/nebari-ak-fixed2` (v0.19.0 + #827 + #513, no host-key step, no OutOfSync rows) exist for the recordings only.
+- Profile why Nebari's rollout is slower (Argo CD sync timing). Experimental arms that install a locally built NIC: `arms/nebari-fixed` (v0.19.0 + fix), `arms/nebari-main`, `arms/nebari-main-fixed`, `arms/nebari-pr827` (main + the reviewed PR); not part of the headline table. Demo arms `arms/nebari-fixed2` and `arms/nebari-ak-fixed2` (v0.19.0 + #827 + #513, no host-key step, no OutOfSync rows) exist for the recordings only. `arms/nebari-bigbang` is the Big Bang policy test (one run, see above).
 
 ## Demo recordings
 

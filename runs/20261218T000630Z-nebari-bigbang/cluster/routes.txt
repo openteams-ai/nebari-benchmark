@@ -1,0 +1,13 @@
+NAMESPACE      NAME                                            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)                  AGE
+cert-manager   service/cert-manager                            ClusterIP   10.43.93.237    <none>        9402/TCP                 10m
+cert-manager   service/cert-manager-cainjector                 ClusterIP   10.43.226.202   <none>        9402/TCP                 10m
+cert-manager   service/cert-manager-webhook                    ClusterIP   10.43.4.8       <none>        443/TCP,9402/TCP         10m
+default        service/kubernetes                              ClusterIP   10.43.0.1       <none>        443/TCP                  12m
+kube-system    service/kube-dns                                ClusterIP   10.43.0.10      <none>        53/UDP,53/TCP,9153/TCP   12m
+kube-system    service/metrics-server                          ClusterIP   10.43.253.46    <none>        443/TCP                  12m
+kyverno        service/kyverno-background-controller-metrics   ClusterIP   10.43.93.142    <none>        8000/TCP                 11m
+kyverno        service/kyverno-cleanup-controller              ClusterIP   10.43.59.23     <none>        443/TCP                  11m
+kyverno        service/kyverno-cleanup-controller-metrics      ClusterIP   10.43.89.219    <none>        8000/TCP                 11m
+kyverno        service/kyverno-reports-controller-metrics      ClusterIP   10.43.146.62    <none>        8000/TCP                 11m
+kyverno        service/kyverno-svc                             ClusterIP   10.43.224.33    <none>        443/TCP                  11m
+kyverno        service/kyverno-svc-metrics                     ClusterIP   10.43.137.240   <none>        8000/TCP                 11m

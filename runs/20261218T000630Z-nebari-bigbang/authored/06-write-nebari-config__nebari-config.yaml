@@ -1,0 +1,17 @@
+project_name: bench
+domain: 192-168-122-91.sslip.io
+certificate:
+  type: selfsigned
+cluster:
+  existing:
+    kubeconfig: /home/bench/.kube/config
+    context: default
+    storage_class: local-path
+repository:
+  existing:
+    url: ssh://git@192.168.122.91/srv/git/bench.git
+    branch: main
+    path: clusters/bench
+    auth:
+      ssh:
+        env: GIT_SSH_KEY

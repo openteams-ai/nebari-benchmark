@@ -1,0 +1,16 @@
+NAME                      SYNC STATUS   HEALTH STATUS
+cert-manager              Synced        Healthy
+certificates              Synced        Healthy
+cloudnative-pg            Synced        Healthy
+cluster-issuers           Synced        Healthy
+data-science-pack         Synced        Healthy
+envoy-gateway             Synced        Healthy
+gateway-config            Synced        Healthy
+httproutes                Synced        Healthy
+keycloak                  Synced        Healthy
+nebari-landingpage        OutOfSync     Missing
+nebari-operator           Synced        Healthy
+nebari-root               Synced        Healthy
+opentelemetry-collector   OutOfSync     Healthy
+trust-bundle              Synced        Healthy
+trust-manager             Synced        Healthy

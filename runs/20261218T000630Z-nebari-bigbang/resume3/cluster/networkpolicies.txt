@@ -1,0 +1,5 @@
+NAMESPACE    NAME                                                 POD-SELECTOR                                                           AGE
+jupyterhub   hub                                                  app=jupyterhub,component=hub,release=data-science-pack                 7m39s
+jupyterhub   nebari-data-science-pack-singleuser-gateway-egress   app=jupyterhub,component=singleuser-server                             7m39s
+jupyterhub   proxy                                                app=jupyterhub,component=proxy,release=data-science-pack               7m39s
+jupyterhub   singleuser                                           app=jupyterhub,component=singleuser-server,release=data-science-pack   7m39s
